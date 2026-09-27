@@ -1,0 +1,22 @@
+import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+const lines = fs.readFileSync("src/lib/interest.mjs", "utf8").split(/\r?\n/);
+const fn = lines.findIndex((l) => l.indexOf("export async function enrichCompare") >= 0);
+console.log("enrichCompare 头部（确认开关变量）：");
+lines.slice(fn, fn + 16).forEach((l, i) => console.log("  " + (fn + i + 1) + ": " + l));
+const gate = lines.slice(fn, fn + 16).some((l) => l.indexOf("enabled") >= 0);
+console.log("→ 开关判定: " + (gate ? "由 compareYardstick.enabled 控制 ✓" : "未看到 enabled，先不改 ✗"));
+if (!gate) process.exit(1);
+const raw = fs.readFileSync("config.json", "utf8");
+const i = raw.indexOf("compareYardstick");
+if (i < 0) throw new Error("找不到 compareYardstick");
+const tail = raw.slice(i);
+const m = /"enabled"\s*:\s*false/.exec(tail);
+if (!m) { console.log("compareYardstick 的 enabled 已经不是 false（无需改）"); process.exit(0); }
+fs.writeFileSync("config.json", raw.slice(0, i) + tail.slice(0, m.index) + '"enabled": true' + tail.slice(m.index + m[0].length));
+const c = JSON.parse(fs.readFileSync("config.json", "utf8"));
+console.log("改后 games.compareYardstick = " + JSON.stringify(c.games.compareYardstick));
+console.log("trendsCompare = " + JSON.stringify(c.trendsCompare) + "（锚点不变，它均值 1，是最小的合适锚）");
+execFileSync("git", ["add", "-A"], { stdio: "inherit" });
+execFileSync("git", ["commit", "-m", "compare: 打开 vs GPTs 共测开关（compareYardstick.enabled=false -> true）\n\n2026-09-24 加的功能当天就被关掉了，于是「≥0.1×GPTs」这条判据从上线起就无法测量：\n- 线上 3000 条里合格（有曲线且有量）约 1025 条，却只有 1 条遗留的 cmp（当年短暂开着时测的）\n- 锚点 config.trendsCompare = GPTs（Trends 均值 1，比 online games 37 / free games 63 小 30~60 倍）\n  → 它是最小的合适锚，先前「换参照词」的建议方向反了，不改\n- 阈值先不定：开关打开、跑一轮拿到真实的「× GPTs」倍数分布后再用数据定档"], { stdio: "inherit" });
+execFileSync("git", ["push", "origin", "main"], { stdio: "inherit" });

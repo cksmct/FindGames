@@ -258,7 +258,7 @@
       "coolStreak": 2
     },
     "compareYardstick": {
-      "enabled": false,
+      "enabled": true,
       "batch": 4,
       "maxPerRun": 40,
       "ttlDays": 7,
