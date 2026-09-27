@@ -475,6 +475,8 @@
         : "";
       return '<div class="gcard"><div class="ghead"><h3>' + esc(g.name) + "</h3>" +
         // 🆕 2026-09-26：四个输入全空 → 显示「未测」（0 分读起来像结论，实际是缺证据）
+// 🆕 2026-09-27 🚀 角标：从零起飞候选（量级 ≥0.1×GPTs + 首见新 + 上线 ≤90 天 + 是游戏）
+(g.zeroRise && g.zeroRise.ok ? '<span class="wk-band wk-go" title="' + esc("🚀 从零起飞候选：" + (g.zeroRise.why || "") + (g.scoreParts && g.scoreParts.zeroRise ? "（已计分 +" + g.scoreParts.zeroRiseBoost + "）" : "（候选：等精度验证，尚未计分）")) + '">🚀</span>' : "") +
 '<span class="score">' + scoreText(g) + "</span></div>" +
         '<div class="gmeta">' + times + (g.reason ? " · " + esc(g.reason) : "") +
         (g.geos && g.geos.length ? " · 热于 " + esc(g.geos.slice(0, 4).join("/")) : "") +
@@ -1459,6 +1461,11 @@
           ["动能·涨幅", growthRow[0], growthRow[1]],
           ["动能小计", "取两者<b>最大</b>，不叠加（都在说「在涨」）", p.momentumScore],
         ];
+    // 🆕 2026-09-27 🚀 从零起飞：候选状态如实标（未计分时写清「候选」，别让人以为它在计分）
+    if (g.zeroRise) {
+      var zrScored = !!(p.zeroRise && p.zeroRiseBoost);
+      rows.push(["🚀 从零起飞" + (zrScored ? "（已计分）" : "（候选，未计分）"), esc(g.zeroRise.why || "") + (zrScored ? " → 专项 +" + p.zeroRiseBoost + "（量级是绝对的信号，压过流量主项）" : " → 等精度验证后再计分（避免彩票/老游戏尖峰顶到榜首）"), zrScored ? p.zeroRiseBoost : 0]);
+    }
     return '<details class="sdetail"><summary>分数明细（' + scoreNum(g) + " 怎么来的）</summary>" +
       '<table class="sd"><thead><tr><th>项</th><th>依据</th><th class="num">得分</th></tr></thead><tbody>' +
       rows.map(function (x) {

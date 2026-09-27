@@ -489,7 +489,18 @@ function curvePriority(g) {
     if (excludeAAA) { if (AAA_FRANCHISES.test(String(g.name).trim())) continue; }
     backPool.push(g);
   }
-  backPool.sort((a, b) => curvePriority(b) - curvePriority(a));
+  // 🆕 2026-09-27「**新词优先**」（用户口径：从零起飞这类尖峰只有 1~3 天，配额不往新词倾斜就看不到）：
+  //   最近 7 天才出现的名字排在最前，其次才按可做性（curvePriority）—— 两者都保留，只是次序变了。
+  const isNewName = (g) => {
+    if (!g.firstSeenAt) return false;
+    return (Date.now() - Date.parse(g.firstSeenAt)) / 86400000 <= 7;
+  };
+  backPool.sort((a, b) => {
+    const na = isNewName(a) ? 1 : 0;
+    const nb = isNewName(b) ? 1 : 0;
+    if (na !== nb) return nb - na;
+    return curvePriority(b) - curvePriority(a);
+  });
   const backCap = cfg.games.backfillPool == null ? 40 : cfg.games.backfillPool;
   for (const g of backPool.slice(0, backCap)) {
     const keyB = String(g.name).toLowerCase();
