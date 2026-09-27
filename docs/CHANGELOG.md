@@ -752,6 +752,38 @@ itch 原页标题是 `Dear Fridge, by Magister Waldemar`（itch 标准格式「�
 **现在还不能**：卡片上直接显示 30 天曲线 + 「≈0.1×GPTs」比值需要把曲线抓取从 7 天窗换成 **30 天窗并与 GPTs 共测**
 （`interest.mjs` 的 `compare` 通道已就绪，一次请求同时拿到曲线与比值）。这是下一步（连同 LLM 终审、页面角标与专属筛选视图一起做）。
 
+### 22. 扩闸：把「从零起飞」复盘出的漏网词堵在闸上（存量同步清）（2026-09-27）
+
+用户：「请开工，**确保先修掉存量**，然后后续都按这个来」。
+
+「从零起飞」的精度工作从**闸**开始（而不是先写 LLM）——因为复盘里那批噪音**本来就不该在 games.json 里**：
+它们不但会污染新信号，还一直占着雷达的头部。
+
+#### 实测漏网 → 扩闸（按清单加，不拍脑袋）
+
+| 漏网词 | 为什么原规则没拦住 |
+|---|---|
+| `euromillions 111 million uk winner` | 原 `GAMBLING` 没收录这个彩票品牌 |
+| `sportsbet` | 连写，`\bbet\b` 匹配不到 |
+| `fan duel` | 品牌带空格，原 `BETTING_BRAND` 只写了 `fanduel` |
+| `set for life results` | 原规则要求 `results today\|yesterday` |
+| `new york times` / `paint news` | 无媒体闸；`paint news` 用「`<词> news`」短语形态补上 |
+| `today wordle hints` / `patch notes` / `promotion` | 游戏**附属内容**（攻略/更新/促销），不是作品本体 |
+
+新增三个闸：`GAMBLING_EXTRA` · `MEDIA_OUTLET` · `NEWS_PHRASE` · `ATTACHED_CONTENT`，
+接进 `gameCandidate` 的否决链（与 `NEWS_ONLY` 同处）。
+
+#### 验证（逐条跑真规则）
+- **拦下 8/8 噪音**：`euromillions…` ✗彩票 · `sportsbet` ✗ · `fan duel` ✗ · `set for life results` ✗ · `new york times` ✗媒体 · `paint news` ✗新闻短语 · `today wordle hints` ✗附属 · `…monopoly promotion` ✗附属
+- **保留 8/8 真信号**：`arc raiders` ✓ · `silent hill townfall` ✓ · `hideo kojima physint` ✓ · `ace combat 8` ✓ · `lego astro bot` ✓ · `destiny 2` ✓ · `oasis codes` ✓ · `red dead` ✓
+- 存量：闸走的是同一份 `gameCandidate`，**既有的「存量重筛」在本轮就会把这批清掉**（不用另写迁移）✓
+
+#### 仍未开的（如实说明）
+`games.zeroRise` 还是 `false`：扩闸后剩下的候选里仍有**老游戏尖峰**（`destiny 2` / `the witcher 3 remastered` /
+`zelda ocarina of time` / `wow forever patch notes`）——它们是真游戏名、但不是「新游戏起飞」，
+而热搜型条目**没有上线日** → 用户定的「上线 ≤90 天」硬否决对它无效。**下一步**用 `steam.mjs` 已有的
+`storesearch` 名字解析（每轮上限 15 次）查真实上线日，把老游戏挡掉后再打开计分与页面角标。
+
 ## 相关文档
 
 - `README.md` → 「体检与验收（两个自检命令）」· 「🎯 建站推荐」的七项评分与硬否决 · 「🚀 潜伏列表」

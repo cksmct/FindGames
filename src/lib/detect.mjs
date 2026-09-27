@@ -69,6 +69,23 @@ const SPORTS_MEDIA =
 // 技术组件 / 评测媒体 —— 不是作品本体（实测漏网：denuvo[6]、gamestar[6]）
 // tcg/trading card 是实体集换卡（"pokemon cards" 类的热搜是买卡不是玩游戏）
 const NOT_A_WORK = /\b(denuvo|gamestar|ign|gamespot|polygon|kotaku|eurogamer|unreal engine|unity engine|dlss|fsr|ray ?tracing|tcg|trading card)\b/i;
+// 🆕 2026-09-27 扩闸（**实测清单**，来自「从零起飞」候选复盘）：这些词当时都进了 games.json，
+//   而且会被 +30 顶到榜首 —— 都是同一类漏网的补充，不是拍脑袋加词：
+//   `euromillions`（彩票品牌，原 GAMBLING 没收录）· `sportsbet`（连写，`\bbet\b` 匹配不到）
+//   · `fan duel`（品牌带空格，原 BETTING_BRAND 只写了 `fanduel`）· `set for life results`（开奖结果，
+//   原规则要求 `results today|yesterday`）· `new york times` / `paint news`（媒体）
+//   · `wordle hints` / `patch notes` / `promotion`（游戏**附属内容**，不是作品本体）。
+//   🛑 存量由既有「存量重筛」在本轮清掉（同一份 gameCandidate 判定，不用另写迁移）。
+const GAMBLING_EXTRA =
+  /\b(euromillions|euro ?millions|set for life|national lottery|thunderball|scratch ?cards?|sportsbet|fan ?duel|bet ?mgm|draft ?kings|paddy ?power|casino ?bonus|free ?spins?|slot ?machines?)\b/i;
+const MEDIA_OUTLET =
+  /\b(new ?york ?times|nytimes|washington ?post|the ?guardian|bbc|cnn|reuters|bloomberg|forbes|headlines?)\b/i;
+// 实测漏网 `paint news` / `nintendo switch news`：**「<词> news」这种新闻短语**一律不算游戏名
+// （用 \\w+ + news 的形态匹配；不动 `News Tower` 这类词首 News 的真游戏名）
+const NEWS_PHRASE = /\b\w+ news\b/i;
+const ATTACHED_CONTENT =
+  /\b(hints?|answers?|patch ?notes|update ?notes|promo ?codes?|promotion|discount|coupon|walkthrough|countdown|release ?time|tier ?lists?)\b/i;
+
 const GAMBLING_I18N =
   /(xổ số|kết quả xổ|xs\s*(mb|mn|mt)|ngày \d{1,2} tháng|หวย|ロト|当選番号|toto|loto|sorteio|lotofácil|lotomania|quina|primitiva|sorteo|loter[ií]a|mega ?sena|loteria|caixa|timemania|melate|quiniela|bol[ãa]o|大樂透|威力彩|今彩|六合彩|双色球|大乐透|福利彩票|ロト7|로또|복권|福彩|體彩|당첨|\b539\b)/i;
 // 赛事查询不是游戏作品："celtic game today" 是赛程，不是游戏名
@@ -249,6 +266,11 @@ export function gameCandidate(item, opts = {}) {
   }
   // 🆕 新闻 / 法律 / 公司事件：不是游戏作品（做站也无从下手）
   if (NEWS_ONLY.test(q)) return { ok: false, reason: "新闻/法律事件", weight: 0 };
+  // 🆕 2026-09-27 扩闸：彩票/博彩补充 + 媒体 + 附属内容（都不是作品本体；实测漏网清单见上面注释）
+  if (GAMBLING_EXTRA.test(q)) return { ok: false, reason: "彩票/博彩", weight: 0 };
+  if (MEDIA_OUTLET.test(q)) return { ok: false, reason: "新闻媒体", weight: 0 };
+  if (NEWS_PHRASE.test(q)) return { ok: false, reason: "新闻短语", weight: 0 };
+  if (ATTACHED_CONTENT.test(q)) return { ok: false, reason: "附属内容（攻略/更新/促销词）", weight: 0 };
   if (!q || NOT_GAME.test(q) || NOT_GAME_EXTRA.test(q)) return { ok: false, reason: "非游戏实体", weight: 0 };
   // 体育分类 + 赛事词形 = 比赛/盘口，不是游戏作品
   if (cats.includes(CAT.SPORTS) && FIXTURE_FORM.test(q)) return { ok: false, reason: "体育赛事/盘口", weight: 0 };
