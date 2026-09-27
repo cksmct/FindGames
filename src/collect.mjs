@@ -229,6 +229,34 @@ if (cfg.games.enabled) {
  *   ④ 已有攻略词 0~12：攻略词被验证过，说明内容面真实存在
  *   ⑤ 从未有曲线 +8：信息增量更大（「从没测过」>「只是过期」）
  */
+/**
+ * 🆕 2026-09-27「🚀 从零起飞」判定（用户口径，四个定稿回答）：
+ *   「我最喜欢的一类词是：原来没流量，最近几天和 GPTs 比起来有流量 —— 比其他任何信号都准。」
+ *   ① 时间锚：30 天前若干天 ≈ 0；② 尺子：和 GPTs 比（**绝对量桶**，gpt = 10,000/天）→ 现在用「首见 ≤ N 天」近似
+ *      「原来没量」（真正的 30 天前段需要留档 firstHighAt，见 README 的计划第 0 步）；
+ *   ③ 硬否决：上线 >90 天不算（实测那批是折扣/新闻尖峰：DARK SOULS REMASTERED、xbox free play）；
+ *   ④ 必须是游戏（复用现有 gameCandidate 闸 —— 自己都不认的，不给满分）。
+ * 🛑 为什么不用曲线判：实测（线上 3000 条）宽口径 88 条里 32 条是**稀疏单点尖峰**（Trends 取整产物）、
+ *    34 条拿不到上线日，加形态过滤后只剩 1 条且没有任何绝对量级 ✗ —— 主判据必须是**绝对量级**。
+ * 阈值：`games.zeroRiseMinVol`（默认 1000 = 0.1×GPTs）· `zeroRiseMaxSeenDays`（默认 7）· `zeroRiseMaxAgeDays`（默认 90）
+ */
+function zeroRiseOf(g, vol) {
+  const minVol = cfg.games.zeroRiseMinVol == null ? 1000 : cfg.games.zeroRiseMinVol;
+  const maxSeen = cfg.games.zeroRiseMaxSeenDays == null ? 7 : cfg.games.zeroRiseMaxSeenDays;
+  const maxAge = cfg.games.zeroRiseMaxAgeDays == null ? 90 : cfg.games.zeroRiseMaxAgeDays;
+  const ratio = Math.round((vol / 10000) * 1000) / 1000;
+  if (!(vol >= minVol)) return { ok: false, why: "量级 " + vol + "/天 未达门槛 " + minVol + "（0.1×GPTs）" };
+  if (!g.firstSeenAt) return { ok: false, why: "没有首见时间，判不了「原来没量」" };
+  const seenDays = (Date.now() - Date.parse(g.firstSeenAt)) / 86400000;
+  if (!(seenDays <= maxSeen)) return { ok: false, why: "首见 " + Math.round(seenDays) + " 天前（>" + maxSeen + " 天，不是新冒头）" };
+  const when = g.stats == null ? g.srcCreated : (g.stats.created == null ? g.srcCreated : g.stats.created);
+  const ageDays = when == null ? null : (Date.now() - Date.parse(when)) / 86400000;
+  if (ageDays != null) { if (ageDays > maxAge) return { ok: false, why: "上线 " + Math.round(ageDays) + " 天（>" + maxAge + " 天，多为折扣/新闻尖峰）" }; }
+  const gc = gameCandidate({ q: g.name, cats: g.cats == null ? [] : g.cats }, { latinOnly: latinOnly, excludeAAA: excludeAAA, englishOnly: englishOnly, trendTerm: true });
+  if (!gc.ok) return { ok: false, why: "不像游戏（" + gc.reason + "）" };
+  return { ok: true, why: "首见 " + Math.round(seenDays) + " 天前 · 量级 " + vol + "/天（" + ratio + "×GPTs）· 上线 " + (ageDays == null ? "无日期" : Math.round(ageDays) + " 天") };
+}
+
 const SRC_SEARCHABILITY = { steam: 30, roblox: 28, appstore: 26, googleplay: 22, itch: 10, poki: 6, crazygames: 6 };
 function curvePriority(g) {
   const it = g == null ? {} : g;
@@ -631,10 +659,18 @@ function curvePriority(g) {
     // 🆕 2026-09-26 雷达分改口径：流量（Trends 搜索量 ∪ 平台官方量级）+ 动能（起飞 ∪ 涨幅）。
     //   识别权重与人工加分已去掉；官方量级在这里通常还拿不到（来源型条目的官方数据在下面 enrich 阶段才补齐）
     //   → 补齐后会**重算一次**（见官方数据阶段末尾），所以不是缺陷，只是时序。
+    // 🆕 2026-09-27「🚀 从零起飞」：量级（绝对桶）+ 首见新 + 上线 ≤90 天 + 是游戏 → 专项加分（见 zeroRiseOf）
+    const zr = zeroRiseOf({
+      name: c.q, cats: c.cats,
+      firstSeenAt: prev && prev.firstSeenAt ? prev.firstSeenAt : (c.srcInfo && c.srcInfo.firstSeen ? c.srcInfo.firstSeen : ""),
+      stats: prev ? prev.stats : null,
+      srcCreated: c.srcInfo ? c.srcInfo.created : "",
+    }, c.vol);
     const scoreParts = scoreBreakdown({
       vol: c.vol, volRound: c.volRound == null ? c.vol : c.volRound,
       growth: c.growth, growthRound: c.growthRound == null ? c.growth : c.growthRound, hype,
       official: officialDemandScore(prev && prev.stats ? prev.stats : null),
+      zeroRise: zeroRiseScored && zr.ok, zeroRiseWhy: zr.why,
     });
     const score = scoreParts.total;
     // Rising 先做相关性过滤（剔除同期爆红的无关词），Top 本身质量高、不过滤
@@ -673,6 +709,7 @@ function curvePriority(g) {
       hype,
       score,
       scoreParts,
+      zeroRise: zr,   // 🆕 页面角标「🚀 从零起飞」用（含 reason，便于核对）
       reason: prev?.reason || (promoted && !hasCurve
         ? (c.srcInfo.via === "watchlist-live" ? "潜伏清单转正（Trends 暂无曲线）" : "新游目录收录（Trends 暂无曲线）")
         : c.reason),
@@ -836,8 +873,21 @@ function curvePriority(g) {
   //   算分那一刻它还没有 stats，若不重算这批条目永远停在"只有动能"的低分区）。
   //   只对"官方量级变了"的条目重算（幂等、便宜），并且必须在 writeGames 之前。
   let rescored = 0, backfilled = 0, migrated = 0;
+  // 🛑 2026-09-27：从零起飞**默认不计分**（`games.zeroRise`），只计算 + 落盘（`g.zeroRise`）供审计与页面展示。
+  //   为什么：模拟线上数据 —— 量级门槛（≥0.1×GPTs）+ 现有游戏闸会命中 25 条，其中约 17 条是噪音
+  //   （彩票 `euromillions…` · 博彩 `sportsbet`/`fan duel` · 新闻 `new york times`/`paint news` · 老游戏尖峰
+  //   `the witcher 3 remastered`/`destiny 2`/`zelda ocarina of time`）→ 精确度约 25%。
+  //   根因：热搜型条目**没有上线日** → 90 天硬否决对它无效；彩票/博彩/新闻词也会漏过现有闸。
+  //   修法（下一步）：给过门槛的这 ~30 词加一道 **LLM 终审**（「这个词是不是一款新游戏的起飞信号」），
+  //   精度够高再开 `games.zeroRise: true`。在此之前**不把噪音顶到榜首**。
+  const zeroRiseScored = cfg.games.zeroRise === true;
+  let zeroRiseN = 0;
   for (const g of list) {
     const official = officialDemandScore(g.stats);
+    // 🆕 2026-09-27 从零起飞：每条都重算（首见/量级/上线都在条目上，幂等）
+    const zr = zeroRiseOf(g, g.scoreParts == null ? 0 : g.scoreParts.vol);
+    g.zeroRise = zr;
+    if (zr.ok) zeroRiseN++;   // 计分与否由 zeroRiseScored 决定（见上）
     // 🆕 2026-09-26 **公式版本迁移**：`v` 对不上（含没字段的老条目）→ 本轮重算，全库一轮到位。
     //   为什么必须显式做：旧逻辑只看「官方量级变没变」，改公式之后存量就永远停在旧版 ——
     //   用户两次问「存量改不了」都是这个病根（实测 2483/3000 条没有 scoreParts）。
@@ -851,6 +901,7 @@ function curvePriority(g) {
       g.scoreParts = scoreBreakdown({
         vol: _pk == null ? 0 : _pk.v, growth: _pk == null ? 0 : _pk.g,
         hype: g.hype == null ? 0 : g.hype, official: official,
+        zeroRise: zeroRiseScored && zr.ok, zeroRiseWhy: zr.why,
       });
       g.score = g.scoreParts.total;
       backfilled++;
@@ -861,6 +912,7 @@ function curvePriority(g) {
       g.scoreParts = scoreBreakdown({
         vol: g.scoreParts.vol, volRound: g.scoreParts.volRound, growth: g.scoreParts.growth, growthRound: g.scoreParts.growthRound,
         hype: g.scoreParts.hype, official: official,
+        zeroRise: zeroRiseScored && zr.ok, zeroRiseWhy: zr.why,
       });
       g.score = g.scoreParts.total;
       migrated++;
@@ -868,11 +920,12 @@ function curvePriority(g) {
     }
     if (official == null) continue;
     if (g.scoreParts.official === official) continue;
-    g.scoreParts = scoreBreakdown({ vol: g.scoreParts.vol, growth: g.scoreParts.growth, hype: g.scoreParts.hype, official: official });
+    g.scoreParts = scoreBreakdown({ vol: g.scoreParts.vol, growth: g.scoreParts.growth, hype: g.scoreParts.hype, official: official, zeroRise: zr.ok, zeroRiseWhy: zr.why });
     g.score = g.scoreParts.total;
     rescored++;
   }
   if (rescored || backfilled || migrated) log("dim", `  雷达分：重算 ${rescored} 条 · 存量补分 ${backfilled} 条 · **公式迁移 v${SCORE_VERSION}** ${migrated} 条`);
+  if (zeroRiseN) log("ok", `  🚀 从零起飞候选 ${zeroRiseN} 条（量级 ≥0.1×GPTs + 首见新 + 是游戏）${zeroRiseScored ? " → 已计分 +30" : " → **未计分**（games.zeroRise=false，等 LLM 终审提精度）"}`);
 
   // ── 曲线保鲜（2026-09-24 新增）──
   // 卡片的曲线是**发现那一刻的快照**，之后从不更新 → 一个几天前爆过、现在已经没人搜的游戏，

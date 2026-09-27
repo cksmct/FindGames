@@ -716,6 +716,42 @@ itch 原页标题是 `Dear Fridge, by Magister Waldemar`（itch 标准格式「�
 **「0」必须能区分三种含义：真的为零 / 不适用 / 没测到。** 这次是后两种混在一个 `0` 里，
 用户（和任何看板读者）都会把它读成第一种。
 
+### 21. 🚀「从零起飞」：机制已就位，但**默认不计分**（附实测精度 25% 与下一步）（2026-09-27）
+
+用户口径：最喜欢「原来没流量、最近几天和 GPTs 比起来有流量」的词，这比其他任何信号都准，要高分 + 专属筛选；
+四问定稿：时间锚 30 天前若干天≈0 · 尺子**和 GPTs 比** · 分数「高分 + 专属视图」· 硬否决「上线 ≤90 天」。
+期间用户又补两条：形态再放宽（30 天前段接近 0、后段最终达到 0.1×GPTs 即可）· 加分再加多一点「确保排最前列」。
+
+#### 先做对尺子的校准（这是可执行的前提）
+| 事实 | 值 |
+|---|---|
+| 参照词 | `config.trendsCompare = "GPTs"` |
+| **GPTs 的绝对量桶**（我们池里 `gpt`） | **10,000/天** → 0.1×GPTs = **1,000/天** |
+| 真实起飞词落在哪一档 | `arc raiders` 0.2× · `destiny 2` 0.2× · `silent hill townfall` 0.1× · `ace combat 8` 0.1× |
+
+→ 「至少几分之一」按字面（1/2~1/3）会滤掉几乎所有游戏词；阈值定为 **0.1×（1,000/天）起步**、可调。
+
+#### 已实现（默认关）
+- `detect.mjs`：`scoreBreakdown` 增加 `zeroRise / zeroRiseBoost`，专项 **+30**（能压过流量 30 + 动能 12 = 42 主项，满足「排最前列」）；`SCORE_VERSION → 3`
+- `collect.mjs`：`zeroRiseOf()` 判定（量级 ≥ `zeroRiseMinVol`(1000) · 首见 ≤ `zeroRiseMaxSeenDays`(7) 天 · 上线 ≤ `zeroRiseMaxAgeDays`(90) 天 · 复用现有 `gameCandidate` 闸）；结果落盘 `g.zeroRise`（含 reason，便于核对）
+- `config.json`：`zeroRise: false`（**默认不计分**）＋ 三个阈值
+- 曲线侧不做主判据：实测线上 3000 条，宽口径 88 条里 32 条是**稀疏单点尖峰**（Trends 取整产物）、34 条无上线日，加形态过滤只剩 1 条且**没有任何绝对量级** ✗
+
+#### 🛑 为什么不直接开（实测精度只有 ~25%）
+线上模拟（量级 ≥1000 的 33 条）：命中 25 条，其中约 **17 条是噪音** ——
+彩票 `euromillions 111 million uk winner`(5×GPTs) / `set for life results` · 博彩 `sportsbet` / `fan duel` ·
+新闻 `new york times` / `paint news` / `bridget maeve zeigler search update` · 老游戏尖峰 `the witcher 3 remastered` /
+`destiny 2` / `zelda ocarina of time`。有用的约 6~8 条（`arc raiders` / `silent hill townfall` / `hideo kojima physint` / `ace combat 8`）。
+
+**两个根因**：① 热搜型条目**没有上线日** → 90 天硬否决对它无效；② 彩票/博彩/新闻词会漏过现有闸。
+
+**下一步**：给通过量级门槛的这 ~30 词加一道 **LLM 终审**（「这个词是不是一款新游戏的起飞信号」），
+精度达标后再把 `games.zeroRise` 打开。**在此之前不把噪音顶到榜首** —— 这与用户此前两次投诉（噪音词挤进头部）是同一条底线。
+
+#### 同时回答用户的第 ③ 问（「不用我手动点进去看了是吗」）
+**现在还不能**：卡片上直接显示 30 天曲线 + 「≈0.1×GPTs」比值需要把曲线抓取从 7 天窗换成 **30 天窗并与 GPTs 共测**
+（`interest.mjs` 的 `compare` 通道已就绪，一次请求同时拿到曲线与比值）。这是下一步（连同 LLM 终审、页面角标与专属筛选视图一起做）。
+
 ## 相关文档
 
 - `README.md` → 「体检与验收（两个自检命令）」· 「🎯 建站推荐」的七项评分与硬否决 · 「🚀 潜伏列表」

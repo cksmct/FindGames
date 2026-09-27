@@ -291,9 +291,14 @@ export function gameCandidate(item, opts = {}) {
  *   于是**公式改了、存量却停在旧版**：实测 2483/3000 条没有 scoreParts 字段、另有条目缺 measured/volRound 等新字段。
  *   有了版本号，采集侧一句 `g.scoreParts.v !== SCORE_VERSION` 就能把全库在一轮内迁移到最新公式（幂等、不花任何配额）。
  */
-export const SCORE_VERSION = 2;
+/** 🆕 2026-09-27「🚀 从零起飞」专项加分：用户口径「这是绝对的信号，要确保它们排在最前列」→ 给到能压过一切的量级 */
+export const ZERO_RISE_BOOST = 30;
+/** GPTs 的绝对量桶（我们池里 gpt = 10,000/天）：0.1×GPTs = 1,000/天 是「有量级」的门槛 */
+export const GPTS_BUCKET = 10000;
 
-export function scoreBreakdown({ vol = 0, volRound = null, growth = 0, growthRound = null, hype = 0, official = null } = {}) {
+export const SCORE_VERSION = 3;
+
+export function scoreBreakdown({ vol = 0, volRound = null, growth = 0, growthRound = null, hype = 0, official = null, zeroRise = false, zeroRiseWhy = "" } = {}) {
   // 低量不倒扣：log₂ 尺度在 vol<1000 时为负，钳到 0（低量真游戏不该被扣分）
   const volScore = vol > 0 ? Math.min(TRAFFIC_MAX, Math.max(0, Math.log2(vol / 1000) * 2) * (TRAFFIC_MAX / 22)) : 0;
   const officialScore = official == null ? 0 : Math.min(TRAFFIC_MAX, (official / 100) * TRAFFIC_MAX);
@@ -317,8 +322,12 @@ export function scoreBreakdown({ vol = 0, volRound = null, growth = 0, growthRou
     vol, volRound, growth, growthRound, hype, official,
     volScore, officialScore, traffic, hypeRatio, growthRatio, momentumRatio, momentumScore,
     measured,
+    // 🆕 2026-09-27「从零起飞」：判定在采集侧（zeroRiseOf），这里只落盘 + 加分 —— 公式只有这一份
+    zeroRise: zeroRise === true,
+    zeroRiseWhy: zeroRiseWhy,
+    zeroRiseBoost: zeroRise === true ? ZERO_RISE_BOOST : 0,
     v: SCORE_VERSION,
-    total: Math.round(traffic + momentumScore),
+    total: Math.round(traffic + momentumScore + (zeroRise === true ? ZERO_RISE_BOOST : 0)),
   };
 }
 

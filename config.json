@@ -81,6 +81,10 @@
     "englishOnly": true,
     "backfillShare": 0.25,
     "backfillPool": 40,
+    "zeroRise": false,
+    "zeroRiseMinVol": 1000,
+    "zeroRiseMaxSeenDays": 7,
+    "zeroRiseMaxAgeDays": 90,
     "maxCurvesPerRun": 120,
     "minCurvesPerRun": 24,
     "sources": {
