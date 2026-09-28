@@ -681,7 +681,11 @@ function curvePriority(g) {
       vol: c.vol, volRound: c.volRound == null ? c.vol : c.volRound,
       growth: c.growth, growthRound: c.growthRound == null ? c.growth : c.growthRound, hype,
       official: officialDemandScore(prev && prev.stats ? prev.stats : null),
-      zeroRise: zeroRiseScored && zr.ok, zeroRiseWhy: zr.why,
+      // 🛑 2026-09-28 修 TDZ 崩溃：这里原来写 `zeroRiseScored`，而它在 894 行才 `const` 声明
+      //   → 同一函数作用域里先读后声明 = `ReferenceError: Cannot access 'zeroRiseScored' before initialization`。
+      //   后果：**雷达从 09-27 20:59 起 12 小时没出过产物**（采集步骤 continue-on-error 把崩溃吞了）。
+      //   这里只要「是否计分」这个布尔，直接读 config（= 894 行那个常量的定义）就不再有顺序问题。
+      zeroRise: cfg.games.zeroRise === true && zr.ok, zeroRiseWhy: zr.why,
     });
     const score = scoreParts.total;
     // Rising 先做相关性过滤（剔除同期爆红的无关词），Top 本身质量高、不过滤
