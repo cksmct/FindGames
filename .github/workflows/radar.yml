@@ -151,3 +151,8 @@ jobs:
         if: steps.build.outputs.skip != '1' && vars.DEPLOY_TARGET != 'cloudflare-pages' && vars.DEPLOY_TARGET != 'none'
         id: deployment
         uses: actions/deploy-pages@v5
+
+      # 🆕 2026-09-28：产物新鲜度断言（放在发布之后 + always()，不挡发布，但把静默失败变成红叉）
+      - name: 数据新鲜度断言（防「崩了但工作流是绿的」）
+        if: always()
+        run: node src/check-fresh.mjs
