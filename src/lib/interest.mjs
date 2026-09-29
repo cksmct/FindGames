@@ -358,8 +358,10 @@ export async function enrichCompare(items, session, cfg) {
   const base = String(c.baseline || (cfg && cfg.trendsCompare) || "").trim();
   if (!c.enabled || !session || !base) {
     // 🆕 2026-09-29：**静默返回**正是「共测一直不出值」最难查的地方（页面只会一直显示「未测」✗）。
-    //   如实报出缺哪一项 —— 本轮实测（本地真会话）：机制本身正常（4/4 成功、写出 cmp）；
-    //   线上 24 轮全部 0 条 cmp → 只可能是这里提前返回了。
+    //   如实报出缺哪一项。实测更正（2026-09-29）：机制本身正常（本地真会话 4/4 成功写出 cmp），
+    //   线上**也在跑** —— `origin/radar-data` 里 269/3000 条已有 cmp（合格池 1387 → 覆盖 19%），
+    //   页面显示「未测」只是**还没轮到它**（每轮上限 40 条、按分数优先、TTL 7 天）。
+    //   保留这段日志是为了将来真出现「一直未测」时能一眼看出缺哪一项（会话 / 开关 / 基准词）。
     log("dim", `    共测跳过（vs ${base || "基准词"} 未执行）：` +
       (!c.enabled ? " compareYardstick.enabled=false" : "") +
       (!session ? " **没有 Trends 会话**" : "") +
