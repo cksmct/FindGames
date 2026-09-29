@@ -491,7 +491,7 @@
     var items = sorted.slice(0, state.rowsShown);
     var meta = $("game-meta");
     if (meta) meta.textContent = "共 " + sorted.length + " 个 · 平台：" + (GSRC_LABEL[state.gsrc] || "全部平台") +
-      " · 排序：" + (GAME_SORT_LABEL[state.gameSort] || "最新发现");
+      " · 排序：" + (GAME_SORT_LABEL[state.gameSort] || "最新发现") + cmpCoverage();
     el.innerHTML = items.map(function (g) {
       var age = (Date.now() - new Date(g.first).getTime()) / 864e5;
       var chart = (g.series || []).length > 1
