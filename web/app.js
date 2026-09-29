@@ -160,8 +160,11 @@
       "（" + String(c.at || "").slice(0, 10) + " 测）\n同一次 Trends 请求里的共享 0~100 整数刻度 → 低端精度粗" +
       "（±1 单位 ≈ ±100%），请只看分档\n0 不代表「没需求」：可能只是这 7 天没有可报告数据（已凉）或被取整" +
       " → 不作为否决依据";
+    // 🆕 2026-09-29：0 有两种来源，别混为一谈 —— `termHasData: false` = Google 自己没报告该词（多半已凉）；
+    //   否则是「有数据、但比值小到整数刻度显示不出来」。两者都**不作否决**（旧实测：0 里两类混在一起）。
+    var why = c.termHasData === false ? "Google 未报告该词（多半已凉 · 不作否决）" : tt.t;
     return '<div class="gmeta dim" title="' + esc(tip) + '">相对 ' + esc(COMPARE) + '：' + esc(c.ratioPeak + "×") +
-      " · " + esc(tt.t) + "</div>";
+      " · " + esc(why) + "</div>";
   }
   var COMPARE = "";
   // 链接里 geo 的缺省值（config.json 的 trendsDefaultGeo），用于"全部地区"视图
