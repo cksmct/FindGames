@@ -123,6 +123,23 @@
    *      与「有数据但被共享尺度的整数刻度取整成 0」两类，都不是可靠的否决依据（错杀小游戏代价最大）；
    *   ② 分母是整数刻度的词 → 低端精度很粗（±1 单位 ≈ ±100%）→ 只给**分档**，不给小数阈值。
    */
+  /**
+   * 共测覆盖率（2026-09-29 新增）。
+   * 为什么：用户明明看到 269 条已有值，却在 3000 条列表里**找不到任何一张有值的卡** —— 进度不可见。
+   * 分母取「有曲线」的条目：那是共测能被测的池子（**精确资格判定在 `src/lib/interest.mjs` 的 enrichCompare**，
+   * 这里只做粗口径进度显示、不复制那条公式）。没曲线的条目要先等雷达采到曲线才会轮到。
+   */
+  function cmpCoverage() {
+    if (!COMPARE || !games || !games.items) return "";
+    var done = 0, pool = 0;
+    for (var i = 0; i < games.items.length; i++) {
+      var g = games.items[i];
+      if (g.cmp) done++;
+      if ((g.series || []).length > 1) pool++;
+    }
+    if (!pool) return "";
+    return " · 共测覆盖 " + done + "/" + pool + "（" + Math.round((done / pool) * 100) + "%，按分数排队 · 每轮 40 条）";
+  }
   function cmpTier(x) {
     if (x == null) return null;
     if (x === 0) return { k: "below", t: "低于锚点（不作否决）" };
