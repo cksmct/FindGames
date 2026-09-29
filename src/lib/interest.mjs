@@ -356,7 +356,16 @@ export async function enrichCompare(items, session, cfg) {
   // 基准词**只有一处事实源**：`config.trendsCompare`（页面上「查看趋势（vs XXX）」用的也是它）。
   // compareYardstick.baseline 只在需要临时换个基准时才写。
   const base = String(c.baseline || (cfg && cfg.trendsCompare) || "").trim();
-  if (!c.enabled || !session || !base) return out;
+  if (!c.enabled || !session || !base) {
+    // 🆕 2026-09-29：**静默返回**正是「共测一直不出值」最难查的地方（页面只会一直显示「未测」✗）。
+    //   如实报出缺哪一项 —— 本轮实测（本地真会话）：机制本身正常（4/4 成功、写出 cmp）；
+    //   线上 24 轮全部 0 条 cmp → 只可能是这里提前返回了。
+    log("dim", `    共测跳过（vs ${base || "基准词"} 未执行）：` +
+      (!c.enabled ? " compareYardstick.enabled=false" : "") +
+      (!session ? " **没有 Trends 会话**" : "") +
+      (!base ? " 没配 config.trendsCompare" : ""));
+    return out;
+  }
 
   const now = Date.now();
   const ttl = (c.ttlDays || 7) * 86400000;
