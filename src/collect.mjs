@@ -51,6 +51,8 @@ if (args["max-curves"]) cfg.games.maxCurvesPerRun = Number(args["max-curves"]);
 if (args["no-sources"]) cfg.games.sources = { roblox: false, steam: false, appstore: false, googleplay: false, itch: false, poki: false, crazygames: false };
 if (args["no-watchlist"]) cfg.watchlist = { ...(cfg.watchlist || {}), enabled: false };
 if (args["only-watchlist"]) cfg._onlyWatchlist = true;
+// 🆕 2026-09-30：潜伏共测的一次性全量入口（--wl-cmp-max 200 一次铺满；缺省按 watchlist.compare.maxPerRun 逐轮增量补齐）
+if (args["wl-cmp-max"] != null) cfg._wlCmpMax = Number(args["wl-cmp-max"]);
 // 把浏览器里另存的 BloxInformer 页面直接喂进来（无视保鲜期检查，因为是你刚存的）
 if (args["roblox-html"]) cfg._robloxHtmlPath = path.resolve(String(args["roblox-html"]));
 
@@ -66,6 +68,13 @@ if (cfg.watchlist?.enabled !== false) {
     if (wl) {
       const wn = Object.entries(wl.stats.windows || {}).map(([k, v]) => `${k}:${v}`).join(" ");
       log("ok", `潜伏清单：共 ${wl.stats.total} 条（Steam ${wl.stats.steam} / Roblox ${wl.stats.roblox} / iOS 新上架 ${wl.stats.appstore || 0}）${wn ? " · 窗口 " + wn : ""} · Trends 检查 ${wl.stats.trendsChecked}`);
+    if (wl.stats.compare && wl.stats.compare.mode === "on") {
+      const cp = wl.stats.compare;
+      log("dim", "  潜伏共测（vs " + cp.baseline + "）：有结果 " + cp.measured + "/" + cp.pool + " 条 · 本轮新测 " + cp.ok +
+        " · 缓存 " + cp.cached + " · 待补 " + cp.skipped + " · 失败 " + cp.failed +
+        " · 0 值 " + (cp.noData + cp.zero) + "（Google 未报告 " + cp.noData + " / 取整 " + cp.zero + "，均不作否决）" +
+        (cp.limited ? " · 限流提前收工" : ""));
+    }
       for (const n of wl.notes.slice(0, 3)) log("dim", `  ${n}`);
     }
   } catch (e) {

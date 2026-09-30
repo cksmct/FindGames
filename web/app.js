@@ -1764,6 +1764,16 @@
       if (sa !== sb) return sb - sa;
       return WATCH_SORTS.date(a, b);
     },
+    // vs 基准词（2026-09-30）：按比值降序；未测的沉底（不拿 0 冒充）
+    cmp: function (a, b) {
+      var ra = a.cmp && a.cmp.ratioPeak != null ? a.cmp.ratioPeak : null;
+      var rb = b.cmp && b.cmp.ratioPeak != null ? b.cmp.ratioPeak : null;
+      if (ra == null && rb == null) return WATCH_SORTS.date(a, b);
+      if (ra == null) return 1;
+      if (rb == null) return -1;
+      if (rb !== ra) return rb - ra;
+      return WATCH_SORTS.date(a, b);
+    },
     name: function (a, b) { return String(a.name).localeCompare(String(b.name)); },
   };
 
@@ -1810,6 +1820,75 @@
     return '<span class="dim" title="潜伏评分覆盖三来源：Roblox 五维（发布确定性/日期/内容面/社区/竞争）· Steam 六维（愿望单序位/发售窗口/可玩信号/官方热度/日期/竞争）· App Store 六维（榜单名次/新鲜度/口碑证据/内容面/开发者/竞争）">' + esc(why) + "</span>";
   }
 
+  /**
+   * 双线迷你图：候选（蓝实线）与**基准词的 0.1× 参照线**（橙虚线），同一刻度。
+   * 为什么不用 sparkSvg：那个按单条序列自己归一化（峰值恒 100）→ 两条线放一起会变成一样高的假象。
+   * 为什么参照线缩 0.1×：基准词量级通常远大于未发售游戏，直接画基准线会把候选压成一条平线
+   *   （用户口径 2026-09-30：绝不能是一条直线）→ 缩比后候选的形状才看得见；
+   *   缩比在 tooltip 里明确标注，是「为了让形状可见」的取景，不是美化数据。
+   */
+  function sparkCompare(term, base, refScale) {
+    var t = term || [], b = base || [];
+    if (t.length < 2) return "";
+    var rs = refScale > 0 ? refScale : 0.1;
+    var n = t.length, bb = [], k;
+    for (k = 0; k < n; k++) bb.push((b[k] || 0) * rs);
+    var mx = Math.max.apply(null, t.concat(bb).concat([1]));
+    var W = 132, H = 34;
+    function pathOf(arr) {
+      var out = [];
+      for (var i = 0; i < arr.length; i++) {
+        out.push((i === 0 ? "M" : "L") + ((i / (n - 1)) * W).toFixed(1) + "," + (H - 4 - (arr[i] / mx) * (H - 10)).toFixed(1));
+      }
+      return out.join(" ");
+    }
+    return "<svg class=\"spark2\" viewBox=\"0 0 " + W + " " + H + "\" preserveAspectRatio=\"none\">" +
+      "<path fill=\"none\" stroke=\"#ffb03a\" stroke-width=\"1\" stroke-dasharray=\"3 3\" d=\"" + pathOf(bb) + "\"/>" +
+      "<path fill=\"none\" stroke=\"#4f9cf9\" stroke-width=\"1.6\" d=\"" + pathOf(t) + "\"/></svg>";
+  }
+
+  /**
+   * 「相对基准词」单元格（2026-09-30 新增）。
+   * 口径与雷达页的 cmpBadge 同一套（别各写一份）：
+   *   · 比值来自同一次 Trends 请求的共享 0~100 整数刻度 → 低端精度粗，只看分档；
+   *   · 0 不作否决（两种来源：Google 未报告该词 / 比值小到整数刻度看不见）；
+   *   · 未测就是未测，绝不用 0 冒充。
+   */
+  function watchCmpCell(it) {
+    // iOS 那支是「已上架」（window=fresh），不是潜伏标的 → 不做共测（否则 40 行全显示「未测」，误导）
+    if (it.source === "appstore") {
+      return "<span class=\"dim\" title=\"这一支是已上架的新上架手游，不属于潜伏标的 → 不做 vs 基准词共测（口径见 README）\">—</span>";
+    }
+    var c = it.cmp;
+    if (!c) {
+      return "<span class=\"dim\" title=\"共测按预算逐轮铺满（先 Steam 愿望单序位、再 Roblox），这条本轮还没轮到 —— 未测 ≠ 没有需求\">未测</span>";
+    }
+    if (c.ratioPeak == null) {
+      return "<span class=\"dim\" title=\"" + esc(String(c.note || "基准词在本组尺度上取整为 0 → 比值不可测")) + "\">不可测</span>";
+    }
+    var tt = cmpTier(c.ratioPeak);
+    var zero = c.termPeak === 0;
+    var rs = c.refScale == null ? 0.1 : c.refScale;
+    var why = zero ? (c.termHasData === false ? "Google 未报告该词" : "被整数刻度取整") : tt.t;
+    var tip = "峰值 " + c.ratioPeak + "× " + COMPARE + "（周均 " + (c.ratioAvg == null ? "—" : c.ratioAvg + "×") + "）" +
+      "\n绝对刻度：候选峰值 " + c.termPeak + " / 基准峰值 " + c.basePeak + " / 本组最高 " + c.groupPeak +
+      " —— 共享 0~100 整数刻度，低端精度粗（±1 单位 ≈ ±100%），只看分档" +
+      "\n第二口径：÷(基准×" + rs + ") = " + (c.ratioVsRef == null ? "—" : c.ratioVsRef + "×") + "（等价 ÷基准 ×" + Math.round(1 / rs) + "，供小量级条目标定）" +
+      "\n图上橙虚线 = 基准词×" + rs + " 的参照线（缩比只为让候选的形状看得见）" +
+      "\n测于 " + String(c.at || "").slice(0, 16).replace("T", " ") + " · " + (c.geo || "") +
+      "\n🛑 0 不作否决：Google 未报告该词（未发售游戏没量是常态）与被取整成 0 都只如实显示，不参与潜伏评分、不降档";
+    return "<span class=\"wk-cmp" + (zero ? " z" : tt.k === "t4" ? " hi" : "") + "\" title=\"" + esc(tip) + "\">" +
+      c.ratioPeak + "× " + esc(COMPARE) + "<i class=\"dim\"> " + esc(why) + "</i></span>" + sparkCompare(c.series, c.baseSeries, c.refScale);
+  }
+
+  /** 共测覆盖（分母 = 服务端算的未发售池 stats.compare.pool） */
+  function cmpMeta() {
+    var cp = watch && watch.stats && watch.stats.compare;
+    if (!cp || cp.mode !== "on") return "";
+    return " · vs " + cp.baseline + " 已测 " + cp.measured + "/" + cp.pool + "（本轮新测 " + cp.ok + " · 待补 " + cp.skipped +
+      " · 0 值 " + (cp.noData + cp.zero) + "：Google 未报告 " + cp.noData + " / 取整 " + cp.zero + "，不作否决）";
+  }
+
   function watchRowHtml(it, i) {
     var bits = [];
     if ((it.genres || []).length) bits.push(esc(it.genres.slice(0, 3).join(" / ")));
@@ -1853,6 +1932,7 @@
       '<td class="num dim">' + (i + 1) + "</td>" +
       "<td><b>" + storeLinkHtml(it) + "</b>" + (bits.length ? '<div class="sub">' + bits.join(" · ") + "</div>" : "") + "</td>" +
       '<td class="hide-sm">' + assessCell(it) + "</td>" +
+      '<td class="num">' + watchCmpCell(it) + "</td>" +
       '<td class="dim hide-sm">' + src + "</td>" +
       "<td>" + esc(it.released || "—") + (pr ? ' <span class="tag">' + pr + "</span>" : "") + "</td>" +
       '<td class="num ' + (win === "build" ? "up" : win === "close" ? "hot" : "dim") + '">' + (it.live ? "已可玩" : daysText(it)) + "</td>" +
@@ -1913,7 +1993,7 @@
     if (meta) {
       meta.textContent = "共 " + all.length + " 条（Steam " + (st.steam || 0) + " / Roblox " + (st.roblox || 0) +
         " / iOS 新上架 " + (st.appstore || 0) + "）· 有发售日 " + dated.length + " · 未定档 " + (all.length - dated.length) +
-        (state.watchTba ? "（已展开）" : "（已折叠）") + " · 显示 " + rows.length;
+        (state.watchTba ? "（已展开）" : "（已折叠）") + " · 显示 " + rows.length + cmpMeta();
     }
     renderWatchStats();
     var notes = $("watch-notes");
@@ -1926,7 +2006,7 @@
     el.innerHTML = '<div class="table-wrap"><table><thead><tr>' +
       // 🆕 2026-09-26：列头改成「评估（潜伏/新上架）」—— Roblox/Steam 是未发售（潜伏），
 //   App Store 那支是**已上架的「新上架」**（用户问过「为什么上架了还有潜伏」）。
-'<th class="num">#</th><th>游戏</th><th class="hide-sm">评估（潜伏/新上架）</th><th class="hide-sm">来源</th><th>发售日</th>' +
+'<th class="num">#</th><th>游戏</th><th class="hide-sm">评估（潜伏/新上架）</th><th class="num">GPTs 对比</th><th class="hide-sm">来源</th><th>发售日</th>' +
       '<th class="num">距今</th><th>窗口</th><th>链接</th>' +
       "</tr></thead><tbody>" + rows.map(watchRowHtml).join("") + "</tbody></table></div>";
   }
@@ -2185,6 +2265,10 @@
         rating: it.rating == null ? "" : it.rating, ratings: it.ratings == null ? "" : it.ratings,
         daysSince: it.daysSince == null ? "" : it.daysSince,
         trendsStatus: (it.trends && it.trends.status) || "",
+        cmpWith: it.cmp ? it.cmp.with : "", cmpPeakRatio: it.cmp && it.cmp.ratioPeak != null ? it.cmp.ratioPeak : "",
+        cmpVsRef: it.cmp && it.cmp.ratioVsRef != null ? it.cmp.ratioVsRef : "",
+        cmpTermPeak: it.cmp ? it.cmp.termPeak : "", cmpBasePeak: it.cmp ? it.cmp.basePeak : "",
+        cmpHasData: it.cmp ? String(it.cmp.termHasData) : "", cmpAt: it.cmp ? it.cmp.at : "",
         store: L.page || "", trends: L.trends || "", serp: L.serp || "",
       };
     }), ["name", "source", "list", "rank", "window", "assessScore", "assessBand", "assessReasons", "status",

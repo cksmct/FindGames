@@ -271,7 +271,10 @@
       "ttlDays": 7,
       "gapMs": 2500,
       "rateLimitStop": 2,
-      "refs": ["gimkit", "blooket"]
+      "refs": [
+        "gimkit",
+        "blooket"
+      ]
     },
     "minVol": 200,
     "strongSignal": {
@@ -359,7 +362,22 @@
     },
     "trendsCheck": false,
     "trendsPerRun": 3,
-    "trendsFreshDays": 3
+    "trendsFreshDays": 3,
+    "compare": {
+      "enabled": true,
+      "baseline": "",
+      "batch": 4,
+      "maxPerRun": 60,
+      "ttlDays": 7,
+      "gapMs": 2500,
+      "rateLimitStop": 2,
+      "sources": [
+        "steam",
+        "roblox"
+      ],
+      "onlyUnreleased": true,
+      "refScale": 0.1
+    }
   },
   "feedback": {
     "block": [

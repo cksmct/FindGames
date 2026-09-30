@@ -272,3 +272,12 @@ table.sd tr.sd-total td { font-weight: 600; border-top: 1px solid rgba(128,128,1
 
 /* 分数角标（2026-09-25）：缺项归一化给的分数必须一眼能看出是「参考/上界」，不能冒充实测总分 */
 .refmark { font-size: 9px; font-weight: 400; opacity: .75; margin-left: 2px; vertical-align: super; }
+
+/* ── 「vs 基准词」列（潜伏列表，2026-09-30）──
+   比值 + 分档 + 双线迷你图（蓝=候选，橙虚线=基准×0.1 参照线）。
+   🛑 0 与「未测」必须长得不一样：0 是测出来的事实，未测是我们还没轮到它。 */
+.wk-cmp { display: inline-block; font-variant-numeric: tabular-nums; }
+.wk-cmp i { font-style: normal; font-size: 11px; opacity: .85; }
+.wk-cmp.z { color: var(--dim); }
+.wk-cmp.hi { color: #35c46b; font-weight: 600; }
+.spark2 { display: block; width: 132px; height: 34px; margin-top: 2px; }

@@ -28,6 +28,7 @@ import { pushQueue } from "./queue.mjs";
 import { checkOneSerp, isCurrentSerpRecord, deriveComp, SERP_CACHE_VERSION } from "./serp.mjs";
 import { enrichSteamStats } from "./steam.mjs";
 import { fetchInterest, hypeRatio } from "./interest.mjs";
+import { enrichWatchlistCompare } from "./watchlist-compare.mjs";
 
 const STEAM = "https://store.steampowered.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
@@ -782,6 +783,51 @@ export async function buildWatchlist(cfg, session) {
     return a.source === "steam" ? -1 : 1;
   });
 
+  // ── 🆕 2026-09-30：「vs 基准词」共测（未发售条目优先，且**先于雷达**）──
+  // 为什么放在**截断之前**：此刻 items 里含该页面拉到的**全部**未发售条目（Steam 最多 100 条），
+  //   而 maxItems 之后只会留下其中一部分。测量结果同时落进 .watchlist-compare.json 旁路缓存，
+  //   所以被截掉的条目下次进清单时照样带值 —— 测量不会因为条目被丢弃而浪费。
+  // 配额优先：buildWatchlist 在 collect.mjs 里跑在雷达之前，雷达的共测只能用剩下的额度。
+  // ── 共测候选池：**该页面拉到的全部未发售 Steam 条目**（含 ≤7 天临门的那批 —— 它们同样未发售，
+  //    且稳居愿望单榜最前排），外加清单里的 Roblox 未发售条目。 ──
+  // 为什么不能只测 items：清单默认把 ≤7 天临门的挡在外面（它们走「发售即转正」去雷达），
+  //   实测该页面前 100 条里有 70 条就是这种 ≤7 天的（今天发售 35 条、明天 18 条、后天 11 条）——
+  //   只测 items 会把榜单最前排整片漏掉，而那恰恰是"最近马上要发生的事"。
+  const cmpPool = [];
+  const cmpSeen = new Set();
+  // ⚠️ 顺序很重要：**先把清单里的真实条目放进来**，再补那些被清单挡掉的（≤7 天临门的）Steam 条目。
+  //   反过来写会让"名字相同的 stub 抢在前面"，清单条目就永远拿不到 cmp（第一版实测：
+  //   Steam 30 条全是「未测」、只有 Roblox 有值 —— 就是这个顺序问题）。
+  for (const it of items) {
+    const k = String(it.name).toLowerCase();
+    if (cmpSeen.has(k)) continue;
+    cmpSeen.add(k);
+    cmpPool.push(it);                                         // 同一个对象 → 测完直接贴回，页面立刻有值
+  }
+  for (const s of steamMap.values()) {
+    const rp = parseRelease(s.released, now);
+    if (rp.days != null && rp.days < 0) continue;             // 已发售：不是潜伏标的
+    const k = String(s.name).toLowerCase();
+    if (cmpSeen.has(k)) continue;
+    cmpSeen.add(k);
+    cmpPool.push({ name: s.name, source: "steam", rank: s.rank, releaseInDays: rp.days });
+  }
+  const wlCmp = await enrichWatchlistCompare(cfg, session, cmpPool, {
+    maxPerRun: cfg._wlCmpMax == null ? undefined : Number(cfg._wlCmpMax),
+    geo,
+  });
+  stats.compare = wlCmp;
+  if (wlCmp.mode === "on") {
+    notes.push("「相对 " + wlCmp.baseline + "」共测：有结果 " + wlCmp.measured + " / 未发售池 " + wlCmp.pool +
+      " 条（本轮新测 " + wlCmp.ok + " · 沿用缓存 " + wlCmp.cached + " · 待补 " + wlCmp.skipped + " · 失败 " + wlCmp.failed + "）——" +
+      "把候选与基准词放进**同一次** Trends 请求换取共享尺度，比值才能跨条目比大小。" +
+      "🛑 **不拿 0 当否决**：0 里混着两种东西 —— 本轮 " + wlCmp.noData + " 条是「Google 该窗口未报告该词」、" +
+      wlCmp.zero + " 条是「有数据但被整数刻度取整成 0」；两者都只如实显示，**不参与潜伏评分、不降档**" +
+      "（未发售游戏在 Google 上还没有量本来就是常态，而它恰恰可能是最该潜伏的那批）。" +
+      "另给「÷ (基准×" + wlCmp.refScale + ")」的第二比值（等价 ×" + Math.round(1 / wlCmp.refScale) + "），供小量级条目标定。");
+    if (wlCmp.limited) notes.push("⚠️ 本轮共测遇到 " + wlCmp.limited + " 次连续限流已提前收工（剩余留给下一轮，条目不丢、链接照给）。");
+    notes.push("⚠️ 共测读数的一个固有边界：**通用词组型的名字会被词义本身抬起来** —— 实测 Family Time 26.7× / Monkey 46.5× / Ninja 50×（被搜的是这个词组，不是这个游戏）；有品牌前缀的名字才可信（STAR WARS: Galactic Racer 1.13× / Call of Duty: Modern Warfare 4 1.55× / Planet Zoo 2 1.33×）。要消歧得再测一个词（成本 ×2）。");
+  }
   const limited = items.slice(0, w.maxItems);
   const tr = await checkTrends(cfg, session, limited, w, geo);
   stats.trendsChecked = tr.checked;
