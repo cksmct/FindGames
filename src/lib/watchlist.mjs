@@ -883,6 +883,10 @@ export async function buildWatchlist(cfg, session) {
   stats.robloxSource = rbxUpcoming ? rbxUpcoming.source : "none";
   stats.robloxSnapshotAt = rbxUpcoming ? rbxUpcoming.snapshotAt : "";
   stats.robloxStale = rbxUpcoming ? !!rbxUpcoming.stale : false;
+  // 🆕 2026-10-02：把**取页过程的逐档结果**随产物下发 —— 线上直连长期失败只写在 CI 日志里
+  //   （等于看不见），现在页面/radar-data 都能查"到底哪一档没通、为什么"。
+  stats.robloxDiag = rbxUpcoming && rbxUpcoming.diag ? rbxUpcoming.diag : [];
+  stats.robloxFetchError = rbxUpcoming && rbxUpcoming.error ? rbxUpcoming.error : "";
   stats.robloxStats = rbxStat;
   stats.total = limited.length;
   for (const it of limited) stats.windows[it.window] = (stats.windows[it.window] || 0) + 1;
@@ -920,6 +924,19 @@ export async function buildWatchlist(cfg, session) {
     notes.push("Roblox 条目的**潜伏评分（0~100）**＝发布确定性 28 + 日期精确度 18 + 内容面 14 + 社区地基 20 + 竞争饱和度 20（竞争未测时该项按权重跳过归一，不是 0 分）；" +
       "内容面与日期精确度是**按页面给的字段推断的启发式**（不是实测），所以每条都带理由，可一眼反驳。窗口(build/close/far)与评分是两件事：评分高但只剩 7 天照样来不及。");
     if (rbxUpcoming.stale) notes.push("⚠️ 这份 Roblox 数据已过期（>26 小时）：日期请以 BloxInformer 来源页为准。");
+    // 🆕 2026-10-02：取页通道自述（每档成功/失败 + 原因）。失败必须可核查，不能只躺在 CI 日志里。
+    if (rbxUpcoming.diag && rbxUpcoming.diag.length) {
+      const chain = rbxUpcoming.diag.map((d) => (d.ok ? "✅ " : "❌ ") + d.ch + "（" + d.info + "）").join(" · ");
+      if (String(rbxUpcoming.source).indexOf("direct") === 0) {
+        notes.push("Roblox 取页通道：" + chain + " —— 直连成功，这份清单是刚抓的。");
+      } else {
+        notes.push("Roblox 取页通道：" + chain +
+          " —— ⚠️ **直连（含全部 curl 档位）都没通**，这份清单来自「" + rbxUpcoming.source + "」，快照日期 " +
+          String(rbxUpcoming.snapshotAt).slice(0, 10) + "：发售日期与状态可能已经不准，**请以 BloxInformer 来源页为准**" +
+          (rbxUpcoming.error ? "（最后一处错误：" + rbxUpcoming.error + "）" : "") +
+          "。修法见 README「为什么能直连 Cloudflare 站点」：把本机抓到的页面放进 `data/roblox-upcoming.html`（`--roblox-html`）即可让机房 IP 不必碰 CF。");
+      }
+    }
     if (rbxDroppedPast) notes.push("数据里已有 " + rbxDroppedPast + " 条在上次抓取后被发售，已从清单剔除（上线后请走「建站推荐」那条线评估）。");
     notes.push("已用 Roblox 官方搜索接口把条目关联到官方 universeId：关联上 " + rbxStat.linked + " 条（其中归属校验通过 " +
       rbxStat.linkedHighConfidence + " 条，拒绝 " + rbxStat.linkRejected + " 条同名仿作）。有官方页的条目链接直接指向 roblox.com。");

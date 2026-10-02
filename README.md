@@ -1647,6 +1647,24 @@ Cloudflare 拦的是 **TLS / HTTP-2 指纹**（Node 的握手特征明显不是�
 > 这个层是**通用**的：以后任何被 Cloudflare 挡住的来源（robipedia / allthings.how / 其它 wiki）
 > 都走同一个 `fetchPage()`，不要再退回 Wayback。
 
+**🆕 2026-10-02：单档 curl 不够用 → 多档 profile + 把失败写进产物**
+
+发现的真问题：**在 GitHub runner（Azure IP）上直连一直失败**，于是每轮都退到 Wayback ——
+而 Wayback 上只有 **2026-08-13** 的快照（7 周前），线上 Roblox 未发售清单的日期/状态全是 8 月的。
+更糟的是**这个失败只写在 CI 日志里**（`log("dim", ...)`），页面和 `radar-data` 里都看不到 → 等于静默降级。
+
+两处改动：
+
+| 改动 | 说明 |
+|---|---|
+| `curl` 拆成**三档 profile 依次试** | `plain`（原样）→ `chrome-h2`（补全 Chrome 头：`sec-ch-ua` / `sec-fetch-*` / `priority` + 强制 HTTP/2 + TLS 上限 1.3）→ `http1`（反向强制 HTTP/1.1）。同一 IP 下"指纹"是变量（本地实测：undici 403 / curl 200 就是证据），多一档就多一次机会；三档各有取舍，不堆重复尝试 |
+| **逐档结果随产物下发**（`stats.robloxDiag` + 一条 note） | 形如 `❌ fetch（HTTP 403 人机验证页 · 5847B）· ✅ curl:plain（200387B）`；失败时 note 会明确写「直连（含全部 curl 档位）都没通，这份清单来自 wayback:xxx，快照日期 YYYY-MM-DD」 |
+
+**如果连 curl 三档都不通（机房 IP 被 CF 按 IP 声誉挑战）**：正路是**让本机当取页器**——
+本机 `curl` 直连实测稳过，而 `data/roblox-upcoming.html` 本来就是**最高优先级的通道**
+（`--roblox-html` 手动喂 / 放进 `data/` 随 `radar-data` 分支传下去，CI 就不必碰 CF）。
+注意 `directFetch: false` 可以彻底关掉机房直连，避免每轮白打三次。
+
 #### ⚖️ 「相对基准词（GPTs）」共测（2026-09-30 新增）
 
 **要解决什么**：潜伏清单每条只有「愿望单序位」，没有**量级**；而量级本来只在雷达页有 ——

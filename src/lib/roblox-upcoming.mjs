@@ -19,7 +19,7 @@
  *   · 快照里已经发售的条目（releaseTimestamp 已过）默认**剔除并计数**，但要如实报出剔除了几条
  */
 import { dataPath, readJson, writeJson, iso, log, sleep, retry } from "./util.mjs";
-import { fetchPage } from "./web-fetch.mjs";
+import { fetchPage, newDiag } from "./web-fetch.mjs";
 // 竞争饱和度（第五维）用的分档表：**与建站推荐的竞争项共用同一份**，口径才可比。
 import { openScore, COMP_SATURATED_OPEN } from "./serp.mjs";
 
@@ -444,10 +444,14 @@ export async function waybackLatestViaCdx(pageUrl = PAGE) {
  *    所以现在的顺序是：
  *      ① 本地覆盖文件（你自己另存的页面，最新鲜）
  *      ② 1 小时内的缓存
- *      ③ **直连**（`fetchPage`：Node fetch → 被 CF 拦就换 curl 通道）
+ *      ③ **直连**（`fetchPage`：Node fetch → 被 CF 拦就换 curl 通道；🆕 2026-10-02 起是 curl 多档 profile 依次试）
  *      ④ Wayback 快照（仅当直连也不通时的兜底；实测 Internet Archive 会整站 503）
  *      ⑤ 任意年龄的旧缓存 + stale 标记（旧数据也好过没有，但要如实标注）
- * @returns {Promise<{items:Array, snapshotAt:string, source:string, stale:boolean}>}
+ *
+ * 🆕 2026-10-02：**每一档尝试都随产物下发**（`diag`）—— 线上（GitHub runner）直连长期失败、
+ *   每轮退到 Wayback 的 2026-08-13 快照（7 周前），而失败原因只躺在 CI 日志里（等于看不见）。
+ *   现在 `diag` 会进 watchlist.json 的 stats + 一条 note，页面与 radar-data 里都能查。
+ * @returns {Promise<{items:Array, snapshotAt:string, source:string, stale:boolean, diag:Array}>}
  */
 export async function loadRobloxUpcoming(cfg) {
   const w = cfgOf(cfg);
@@ -455,12 +459,16 @@ export async function loadRobloxUpcoming(cfg) {
   const cacheFile = dataPath(cfg, ".roblox-upcoming.json");
   const cache = readJson(cacheFile, null);
   const now = Date.now();
+  // 取页过程的逐档记录（谁通了、谁为什么没通）—— 失败要可核查，不能只写日志
+  const diag = newDiag();
   const cacheFresh = cache && cache.parserVersion === PARSER_VERSION && cache.fetchedAt &&
     now - new Date(cache.fetchedAt).getTime() < (w.cacheHours || 1) * 3600000;
   const save = (raw, snapshotAt, source, extra = {}) =>
     writeJson(cacheFile, Object.assign({ parserVersion: PARSER_VERSION, fetchedAt: iso(), snapshotAt, source, raw }, extra), true);
 
   // ① 本地覆盖文件（你在浏览器里另存的页面）——最新鲜，优先
+  //    🆕 2026-10-02：这也是**机房取不到 CF 时的正路**（本机 curl 直连实测能过），
+  //    只要把快照文件放进 data/（会随 radar-data 分支传下去），CI 就不必碰 CF。
   const overrideFile = cfg._robloxHtmlPath || dataPath(cfg, "roblox-upcoming.html");
   try {
     if (fs.existsSync(overrideFile)) {
@@ -470,35 +478,49 @@ export async function loadRobloxUpcoming(cfg) {
         const raw = parseBloxInformer(fs.readFileSync(overrideFile, "utf8")).games;
         const snapAt = iso(new Date(st.mtimeMs));
         save(raw, snapAt, "local-override");
-        return { items: raw, snapshotAt: snapAt, source: "local-override", stale: false };
+        diag.push({ ch: "local-override", ok: true, info: raw.length + " 条 · 文件龄 " + ageDays.toFixed(2) + " 天" });
+        return { items: raw, snapshotAt: snapAt, source: "local-override", stale: false, diag };
       }
       log("dim", `  Roblox 即将发售：本地覆盖文件已过期（${ageDays.toFixed(1)} 天 > ${w.overrideMaxDays} 天），改用直连`);
+      diag.push({ ch: "local-override", ok: false, info: `文件已过期 ${ageDays.toFixed(1)} 天 > ${w.overrideMaxDays} 天` });
+    } else {
+      diag.push({ ch: "local-override", ok: false, info: "data/roblox-upcoming.html 不存在" });
     }
   } catch (e) {
     log("warn", `  Roblox 即将发售：本地覆盖文件解析失败（${e.message}），改用直连`);
+    diag.push({ ch: "local-override", ok: false, info: "解析失败：" + e.message });
   }
 
   // ② 缓存（默认 1 小时）
   if (cacheFresh && cache.raw && cache.raw.length) {
     const ageH = (now - new Date(cache.snapshotAt).getTime()) / 3600000;
-    return { items: cache.raw, snapshotAt: cache.snapshotAt, source: cache.source, stale: ageH > 26 };
+    diag.push({ ch: "cache", ok: true, info: "命中 " + (w.cacheHours || 1) + "h 内的缓存" });
+    return { items: cache.raw, snapshotAt: cache.snapshotAt, source: cache.source, stale: ageH > 26, diag };
   }
+  diag.push({
+    ch: "cache", ok: false,
+    info: cache
+      ? "缓存已过期（fetchedAt " + String(cache.fetchedAt || "—").slice(0, 16) + " · 阈值 " + (w.cacheHours || 1) + "h）"
+      : "无缓存文件",
+  });
 
   let lastErr = null;
 
-  // ③ 直连（Node fetch → curl 兜底）
+  // ③ 直连（Node fetch → curl 多档 profile 依次试）
   if (w.directFetch !== false) {
     try {
-      const res = await fetchPage(PAGE, { timeoutMs: 30000, label: "bloxinformer/upcoming" });
+      const res = await fetchPage(PAGE, { timeoutMs: 30000, label: "bloxinformer/upcoming", diag });
       const raw = parseBloxInformer(res.html).games;
       const snapshotAt = iso();
       save(raw, snapshotAt, "direct:" + res.via);
-      if (res.via === "curl") log("dim", "  Roblox 即将发售：Node fetch 被 Cloudflare 拦，curl 通道直连成功");
-      return { items: raw, snapshotAt, source: "direct:" + res.via, stale: false };
+      if (String(res.via).indexOf("curl") === 0) log("dim", "  Roblox 即将发售：Node fetch 被 Cloudflare 拦，" + res.via + " 通道直连成功");
+      return { items: raw, snapshotAt, source: "direct:" + res.via, stale: false, diag };
     } catch (e) {
       lastErr = e;
       log("dim", `  Roblox 即将发售：直连失败（${e.message}）`);
     }
+  } else {
+    diag.push({ ch: "direct", ok: false, info: "robloxUpcoming.directFetch=false（配置关掉了直连）" });
   }
 
   // ④ Wayback 兜底：三条通道依次试（实测稳定性 直链 > 最近快照入口 > CDX）
@@ -516,10 +538,15 @@ export async function loadRobloxUpcoming(cfg) {
     for (const [name, fn] of channels) {
       try {
         snap = await fn();
-        if (snap && snap.html) { snap.channel = name; break; }
+        if (snap && snap.html) {
+          snap.channel = name;
+          diag.push({ ch: "wayback:" + name, ok: true, info: "快照 " + (snap.ts ? tsToIso(snap.ts).slice(0, 10) : "时间未知") });
+          break;
+        }
       } catch (e) {
         lastErr = e;
         log("dim", `  Roblox 即将发售：存档通道 ${name} 失败（${e.message}）`);
+        diag.push({ ch: "wayback:" + name, ok: false, info: e.message });
       }
       await sleep(1200);
     }
@@ -531,17 +558,19 @@ export async function loadRobloxUpcoming(cfg) {
         save(raw, snapshotAt, "wayback:" + snap.channel, { snapshotUrl: snap.url });
         const ageDays = (now - new Date(snapshotAt).getTime()) / 86400000;
         log("warn", `  Roblox 即将发售：直连不通，退回 Wayback 快照（${snapshotAt.slice(0, 10)}）`);
-        return { items: raw, snapshotAt, source: "wayback:" + snap.channel, stale: ageDays > 21 };
+        return { items: raw, snapshotAt, source: "wayback:" + snap.channel, stale: ageDays > 21, diag, error: lastErr ? String(lastErr.message).slice(0, 300) : "" };
       } catch (e) {
         lastErr = e;
       }
     }
+  } else {
+    diag.push({ ch: "wayback", ok: false, info: "robloxUpcoming.waybackFallback=false（配置关掉了存档兜底）" });
   }
 
   // ⑤ 任意年龄的旧缓存
   if (cache && cache.parserVersion === PARSER_VERSION && Array.isArray(cache.raw) && cache.raw.length) {
     log("warn", `  Roblox 即将发售：直连与存档都不可用（${lastErr ? lastErr.message : "无可用通道"}），降级使用 ${String(cache.snapshotAt).slice(0, 16)} 的旧缓存`);
-    return { items: cache.raw, snapshotAt: cache.snapshotAt, source: String(cache.source || "cache") + "+stale", stale: true, error: lastErr ? lastErr.message : "无可用通道" };
+    return { items: cache.raw, snapshotAt: cache.snapshotAt, source: String(cache.source || "cache") + "+stale", stale: true, error: lastErr ? lastErr.message : "无可用通道", diag };
   }
   throw lastErr || new Error("BloxInformer 页面取不到（直连与存档都失败）");
 }

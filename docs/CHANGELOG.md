@@ -882,6 +882,46 @@ Roblox `releaseInDays < 7 continue` 三处），而 **App Store 那一支没有�
 
 ---
 
+### 24. 线上 Roblox 取页：多档 curl + 把「为什么退到存档」写进产物（2026-10-02）
+
+**发现（读 `radar-data` 的产物，不是猜）**：线上 watchlist 的 Roblox 字段是
+
+```
+robloxSource wayback:latest   ·   robloxSnapshotAt 2026-08-13T00:00:00.000Z   （原始 41 条 → 剔除已发售 18 → 保留 23）
+```
+
+即 **GitHub runner 上直连 BloxInformer 一直失败**，退到 Wayback —— 而那边只有 **7 周前**的快照。
+后果：线上「Roblox 未发售清单」那一支的日期与状态全是 8 月的（41 条里 18 条早已发售）。
+本地直连（`curl:plain`）实测**稳定 200 + 200KB 完整页面**，所以这是"机房 IP/指纹"的环境差异，不是代码写错。
+
+**第二个问题（更根本）**：这个失败**只写在 CI 日志里**（`log("dim", ...)`）——
+页面看不到、`radar-data` 里也看不到，等于**静默降级**。本次一并修掉。
+
+**改动**
+
+| 文件 | 改动 |
+|---|---|
+| `src/lib/web-fetch.mjs` | `curl` 拆成三档 profile 依次试：`plain` → `chrome-h2`（补全 Chrome 头 `sec-ch-ua`/`sec-fetch-*`/`priority` + `--http2` + `--tls-max 1.3`）→ `http1`；新增 `newDiag()`，`fetchPage()` 把每档结果（成功/HTTP 码/人机验证/字节数/报错）写进 `diag` |
+| `src/lib/roblox-upcoming.mjs` | `diag` 贯穿五个出口（本地覆盖 / 缓存 / 直连 / Wayback / 旧缓存），并记录**为什么跳过缓存**、**wayback 用的是哪条通道、快照是哪天**；失败时把最后一处错误也带出来 |
+| `src/lib/watchlist.mjs` | `stats.robloxDiag` + `stats.robloxFetchError` 随产物下发；新增一条 note：直连成功写「这份清单是刚抓的」，**失败写「直连（含全部 curl 档位）都没通，来自 wayback:xxx，快照日期 YYYY-MM-DD，请以来源页为准」** |
+| `README.md` | 新增「单档 curl 不够用」一节（含三档 profile 的设计理由、以及"本机当取页器"这条正路） |
+
+**验收（本地实跑，`--only-watchlist`）**
+
+```
+via= curl:plain | len 200387 | 含 urgArchiveData: true
+diag=[{"ch":"fetch","ok":false,"info":"HTTP 403 人机验证页 · 5847B"},
+      {"ch":"curl:plain","ok":true,"info":"200387B"}]
+产物里的 note：❌ local-override（data/roblox-upcoming.html 不存在）· ❌ cache（已过期）·
+              ❌ fetch（HTTP 403 人机验证页 · 5847B）· ✅ curl:plain（200387B）—— 直连成功，这份清单是刚抓的
+```
+
+**下一步（等 CI 那一轮的 diag 回来再定）**：如果线上仍是三档全灭（预期是 CF 按 Azure IP 声誉挑战），
+说明"换指纹"这条路走不通 → 走**本机当取页器**：本机 curl 抓到页面放进 `data/roblox-upcoming.html`
+（该通道优先级最高，且会随 `radar-data` 分支传下去；`directFetch: false` 可关掉机房白打的三次请求）。
+
+---
+
 ## 相关文档
 
 - `README.md` → 「体检与验收（两个自检命令）」· 「🎯 建站推荐」的七项评分与硬否决 · 「🚀 潜伏列表」
