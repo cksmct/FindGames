@@ -1660,6 +1660,9 @@ Cloudflare 拦的是 **TLS / HTTP-2 指纹**（Node 的握手特征明显不是�
 | `curl` 拆成**三档 profile 依次试** | `plain`（原样）→ `chrome-h2`（补全 Chrome 头：`sec-ch-ua` / `sec-fetch-*` / `priority` + 强制 HTTP/2 + TLS 上限 1.3）→ `http1`（反向强制 HTTP/1.1）。同一 IP 下"指纹"是变量（本地实测：undici 403 / curl 200 就是证据），多一档就多一次机会；三档各有取舍，不堆重复尝试 |
 | **逐档结果随产物下发**（`stats.robloxDiag` + 一条 note） | 形如 `❌ fetch（HTTP 403 人机验证页 · 5847B）· ✅ curl:plain（200387B）`；失败时 note 会明确写「直连（含全部 curl 档位）都没通，这份清单来自 wayback:xxx，快照日期 YYYY-MM-DD」 |
 
+> 🛑 配套的一条：**降级来的缓存不享受 1 小时 TTL 短路**（`cacheDegraded`）。否则"退到 Wayback"这件事会被自己固化 1 小时——
+> 既让一份几周前的快照被当成新鲜数据用，也让"直连为什么不通"永远查不出来（实测踩到，见 CHANGELOG §24.1）。
+
 **如果连 curl 三档都不通（机房 IP 被 CF 按 IP 声誉挑战）**：正路是**让本机当取页器**——
 本机 `curl` 直连实测稳过，而 `data/roblox-upcoming.html` 本来就是**最高优先级的通道**
 （`--roblox-html` 手动喂 / 放进 `data/` 随 `radar-data` 分支传下去，CI 就不必碰 CF）。

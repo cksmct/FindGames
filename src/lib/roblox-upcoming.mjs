@@ -461,7 +461,14 @@ export async function loadRobloxUpcoming(cfg) {
   const now = Date.now();
   // 取页过程的逐档记录（谁通了、谁为什么没通）—— 失败要可核查，不能只写日志
   const diag = newDiag();
-  const cacheFresh = cache && cache.parserVersion === PARSER_VERSION && cache.fetchedAt &&
+  // 🛑 2026-10-02：**降级来的缓存不享受 TTL 短路**。
+  //   如果这份缓存是上一次"直连没通、退到 Wayback / 旧缓存"拿到的（source 不是 `direct*` / `local-override`），
+  //   它的内容可能已经过期几周 —— 而 1 小时的短路会让整整 1 小时里**不再尝试直连**。
+  //   实测踩到：两次推送落在同一小时内，第二轮直接命中上一轮的 `wayback:latest` 缓存，
+  //   连一行直连诊断都没有（于是「为什么机房直连不通」这个问题就永远查不出来）。
+  //   现在：降级缓存照旧当兜底（出口 ⑤），但**每轮都会重试直连**。
+  const cacheDegraded = !!cache && !/^(direct|local-override)/.test(String(cache.source || ""));
+  const cacheFresh = cache && cache.parserVersion === PARSER_VERSION && cache.fetchedAt && !cacheDegraded &&
     now - new Date(cache.fetchedAt).getTime() < (w.cacheHours || 1) * 3600000;
   const save = (raw, snapshotAt, source, extra = {}) =>
     writeJson(cacheFile, Object.assign({ parserVersion: PARSER_VERSION, fetchedAt: iso(), snapshotAt, source, raw }, extra), true);
@@ -500,7 +507,9 @@ export async function loadRobloxUpcoming(cfg) {
   diag.push({
     ch: "cache", ok: false,
     info: cache
-      ? "缓存已过期（fetchedAt " + String(cache.fetchedAt || "—").slice(0, 16) + " · 阈值 " + (w.cacheHours || 1) + "h）"
+      ? (cacheDegraded
+        ? "缓存来自降级通道（" + cache.source + "）→ 本轮仍重试直连，拿不到才用它兜底"
+        : "缓存已过期（fetchedAt " + String(cache.fetchedAt || "—").slice(0, 16) + " · 阈值 " + (w.cacheHours || 1) + "h）")
       : "无缓存文件",
   });
 
