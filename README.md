@@ -1693,6 +1693,40 @@ Unregister-ScheduledTask -TaskName 'RadarBloxSnapshot'
 所以任务"起始位置"是 `%windir%\system32` 也没关系 —— 但**别把脚本改回依赖 `process.cwd()`**（第一版踩过）。
 任务默认"只在用户登录时运行"，所以机器要开机且你已登录；连续 >3 天没跑，快照就会过期并退回 Wayback（页面会明说）。
 
+##### 怎么确认定时任务在正常跑（四条，从强到弱）
+
+```powershell
+# ① 最强：一条命令对三处时间（本机快照 / 运行日志 / 线上 radar-data），只读、不抓页
+node src/save-roblox-snapshot.mjs --status      # = npm run roblox-snapshot:status
+
+# ② 任务计划自己的记录：LastTaskResult 0=成功 · 267009=正在跑 · 1=失败
+Get-ScheduledTaskInfo -TaskName 'RadarBloxSnapshot'
+
+# ③ 运行日志（每轮一行；🛑 是 UTF-8，PS 5.1 要显式指定编码，否则中文乱码）
+Get-Content .\logs\roblox-snapshot.log -Tail 5 -Encoding UTF8
+
+# ④ 最直观：看板「🚀 潜伏列表」顶部那条 note
+#    ✅ local-override（61 条 · 抓取于 2026-10-02 13:05Z（文件自带时间戳））  → 链路通
+#    ⚠️ 直连（含全部 curl 档位）都没通，这份清单来自 wayback:xxx …            → 本机那条断了
+```
+
+**正常长什么样**：`--status` 里"本机"与"线上"两段都是 ✅ 且年龄 ≤ 90 分钟；日志最后一行是 `OK … push=<sha>`；
+`LastTaskResult=0`。
+
+**异常怎么读**：
+
+| 现象 | 含义 | 怎么办 |
+|---|---|---|
+| 日志最后一行 `FAIL …` | 抓取或推送失败（原因就写在那一行） | `node src/save-roblox-snapshot.mjs`（不加 --push）看完整报错；CF 拦家宽就是网络问题，等下一轮 |
+| 日志停在几小时前 + `LastTaskResult=1` | 任务跑了但失败 | 同上 |
+| 日志几小时没动 + `LastTaskResult=0` | 任务**根本没被触发**（机器休眠/未登录最可能） | 唤醒/登录后手动 `Start-ScheduledTask`；必要时把触发改成"无论用户是否登录"（需存密码，不建议） |
+| 日志完全不存在 | 任务一次都没跑成（或跑的是旧版脚本） | 手动 `Start-ScheduledTask` 跑一次 |
+| 线上快照年龄 > 3 天 | 快照过期，CI 已退回 Wayback（页面会明说） | 本机跑一次 `--push`，并查为什么没定时跑 |
+
+> 心跳为什么放在**脚本自己**写日志，而不是任务计划的"历史记录"：**任务计划不保存 stdout**，
+> 而这台机器上 `Microsoft-Windows-TaskScheduler/Operational` 事件日志是**关闭**的（实测）——
+> 半夜失败时只看得到 `LastTaskResult=1`，没有任何线索。
+
 三条不要改的约定：
 
 | 约定 | 为什么 |

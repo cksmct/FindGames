@@ -994,6 +994,29 @@ radar-data 收到本机提交：blox-snapshot: 2026-10-02T12:55:19.189Z (61 game
 | 依赖 `process.cwd()` | 任务的"起始位置"是 `%windir%\system32` → `git rev-parse --show-toplevel` 直接失败 | 改用 `ROOT`（`lib/util.mjs` 由 `import.meta.url` 推出来的仓库根）；`loadConfig`/`dataPath` 本来就是这么做的，只有我这个脚本的 git 调用漏了 |
 | `execFileSync` 用 `stdio: "inherit"` | 返回值是 **null** → 包装器里的 `.trim()` 抛 `Cannot read properties of null` → `git clone` **成功却走了失败分支**（接着 init 又报 remote 已存在） | 一律捕获输出（不再 inherit）；`git -q` 压掉进度，避免 git 往 stderr 写进度被 PowerShell 当成 NativeCommandError 报红 |
 
+#### 24.4 「怎么知道它在跑」：加心跳日志 + `--status` 体检（2026-10-02）
+
+用户问「我如何确定定时任务在正常跑」——这个问题的前提是**当前根本查不了**：
+
+- **任务计划不保存 stdout**（`--quiet` 更是把输出压成一行，无处可去）；
+- 本机 `Microsoft-Windows-TaskScheduler/Operational` 事件日志**是关闭的**（实测），所以连"几点跑过、成没成"都查不到；
+- 结果只剩 `LastTaskResult` 一个数字：0 成功 / 1 失败 / 267009 正在跑 —— 失败时**没有任何原因**。
+
+本次补三样：
+
+| 新增 | 说明 |
+|---|---|
+| **心跳日志** `logs/roblox-snapshot.log` | 每轮追加一行：`<ISO> OK 61 条 via=curl:plain 抓取=… push=1148deb` 或 `<ISO> FAIL <原因>`。`.gitignore` 里已有 `*.log` → 不进仓库。**为什么必须自己写**：见上，任务计划那条路没有痕迹 |
+| `--status`（`npm run roblox-snapshot:status`） | 只读体检，一条命令对**三处时间**：本机快照（含自带时间戳与新鲜度判定）/ 运行日志最后 3 行 / **线上 radar-data 里那个文件的首行时间戳**（= CI 真正读到的那份，≥90 分钟没更新就报「任务可能没在跑」） |
+| README「怎么确认定时任务在正常跑（四条，从强到弱）」 | 四条查法 + 正常长相 + **异常对照表**（`FAIL` 行 / `LastTaskResult=1` / 日志不动但结果是 0 = 任务没被触发 / 线上快照 >3 天 = 已退回 Wayback） |
+
+顺带修掉一个自己造的 bug：**首行时间戳里的 `games=` 写成了数组**（`"games=" + games` 把对象数组 join 成了
+`[object Object],…`，实测在 radar-data 里就长这样）。加载器只认 ISO（正则），所以新鲜度判定一直是对的，
+但那一行很误导 —— 现在写 `games.length`，并顺手把 `via=` 也带上（`via=curl:plain`）。
+
+> 📌 一个小坑（写进 README 了）：日志是 **UTF-8**，而 Windows PowerShell 5.1 的 `Get-Content` 默认按 ANSI 读 →
+> 中文会乱码。要么 `-Encoding UTF8`，要么直接用 `--status`（它用 fs 读，显示正常）。
+
 ---
 
 ## 相关文档

@@ -16,6 +16,7 @@
  *   node src/save-roblox-snapshot.mjs                # 只写 data/roblox-upcoming.html
  *   node src/save-roblox-snapshot.mjs --push         # 再提交到 radar-data 分支（CI 会读到）
  *   node src/save-roblox-snapshot.mjs --push --quiet # 定时任务用（stdout 只留一行结论）
+ *   node src/save-roblox-snapshot.mjs --status       # 只读体检：本机快照 / 运行日志 / 线上 radar-data 三处对时
  *
  * 定时任务：Windows 任务计划 `RadarBloxSnapshot`（每小时 :05，2026-10-02 建好并试跑成功）——
  *   完整的注册 / 查询 / 删除命令见 README「机房取不到 CF 时：本机当取页器」。
@@ -38,13 +39,14 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { loadConfig, dataPath, iso, log, ROOT } from "./lib/util.mjs";
 import { fetchPage } from "./lib/web-fetch.mjs";
-import { parseBloxInformer } from "./lib/roblox-upcoming.mjs";
+import { parseBloxInformer, readSnapshotStamp } from "./lib/roblox-upcoming.mjs";
 
 const PAGE = "https://bloxinformer.com/upcoming-roblox-games/";
 const MIN_GAMES = 10;          // 少于这个数说明页面结构变了或抓到半截，别覆盖旧快照
 const args = process.argv.slice(2);
 const doPush = args.includes("--push");
 const quiet = args.includes("--quiet");
+const doStatus = args.includes("--status");
 
 const say = (...a) => { if (!quiet) console.log(...a); };
 
@@ -65,11 +67,87 @@ function git(cwd, argv) {
 }
 
 /** 拼快照文件：第一行是自带时间戳的注释（解析器不依赖它，只是给"新鲜度"用） */
-function stampHtml(html, at, games) {
-  return "<!-- radar-snapshot: " + at + " via=local-curl games=" + games + " -->\n" + html;
+function stampHtml(html, at, gameCount, via) {
+  return "<!-- radar-snapshot: " + at + " via=" + via + " games=" + gameCount + " -->\n" + html;
+}
+
+/**
+ * 每次运行追加一行到 `logs/roblox-snapshot.log`（`.gitignore` 里有 `*.log`，不会进仓库）。
+ * 🛑 为什么必须有：**任务计划不保存 stdout** —— 半夜失败时，除了 LastTaskResult=1 什么都看不到；
+ *   而且它的 Operational 事件日志在本机是**关闭**的（实测）。所以心跳得自己写。
+ * 一行 = `<ISO> <OK|FAIL> …`，`--status` 会读它报"最后一轮是什么时候、成没成"。
+ */
+function appendLog(line) {
+  try {
+    const dir = path.join(ROOT, "logs");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, "roblox-snapshot.log"), iso() + " " + line + "\n", "utf8");
+  } catch { /* 写日志失败不影响主流程 */ }
+}
+
+/** 日志文件路径（--status 也要读它） */
+const LOG_FILE = path.join(ROOT, "logs", "roblox-snapshot.log");
+
+/**
+ * 读本地/线上快照的时间戳与新鲜度，给"任务到底还在不在跑"一个直接答案。
+ * 只读，不抓页、不写文件。
+ */
+async function status() {
+  const cfg = loadConfig();
+  const w = (cfg.watchlist && cfg.watchlist.robloxUpcoming) || {};
+  const maxDays = w.overrideMaxDays == null ? 3 : w.overrideMaxDays;
+  const outFile = dataPath(cfg, "roblox-upcoming.html");
+  const now = Date.now();
+  const age = (isoStr) => Math.round((now - new Date(isoStr).getTime()) / 60000);
+
+  console.log("── 本地快照文件 ──");
+  console.log("  路径 : " + outFile);
+  if (!fs.existsSync(outFile)) {
+    console.log("  状态 : ❌ 不存在（任务从未成功，或文件被删）");
+  } else {
+    const first = fs.readFileSync(outFile, "utf8").slice(0, 200).split("\n")[0];
+    const stamp = readSnapshotStamp(first);
+    const st = fs.statSync(outFile);
+    console.log("  首行 : " + first.slice(0, 120));
+    console.log("  时间戳: " + (stamp || "（无，按 mtime）"));
+    console.log("  年龄 : " + (stamp ? age(stamp) + " 分钟前" : Math.round((now - st.mtimeMs) / 60000) + " 分钟前（mtime）") +
+      " · 判定阈值 " + maxDays + " 天 → " + (stamp && age(stamp) > maxDays * 1440 ? "❌ 已过期" : "✅ 新鲜"));
+  }
+
+  console.log("── 运行日志（logs/roblox-snapshot.log）──");
+  if (!fs.existsSync(LOG_FILE)) {
+    console.log("  ❌ 还没有日志 —— 定时任务一次都没跑过（或跑的是旧版脚本）");
+  } else {
+    const lines = fs.readFileSync(LOG_FILE, "utf8").trim().split("\n");
+    console.log("  共 " + lines.length + " 行，最后 3 行：");
+    for (const l of lines.slice(-3)) console.log("  " + l);
+  }
+
+  console.log("── 线上 radar-data（CI 真正读到的那份）──");
+  try {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "radar-status-"));
+    try {
+      git(tmp, ["init", "-q"]);
+      git(tmp, ["remote", "add", "origin", git(ROOT, ["remote", "get-url", "origin"])]);
+      git(tmp, ["fetch", "-q", "--depth=1", "origin", "radar-data"]);
+      const firstLine = git(tmp, ["show", "FETCH_HEAD:data/roblox-upcoming.html"]).split("\n")[0];
+      const stamp = readSnapshotStamp(firstLine);
+      console.log("  首行 : " + firstLine.slice(0, 120));
+      console.log("  年龄 : " + (stamp ? age(stamp) + " 分钟前" : "（文件里没有时间戳 —— 说明它是旧版脚本或手工放的）") +
+        " → " + (stamp && age(stamp) <= 90 ? "✅ 本机这条链路是通的" : "⚠️ 超过 90 分钟没更新，任务可能没在跑"));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  } catch (e) {
+    console.log("  ⚠️ 读不到 radar-data（网络/凭据问题）：" + String(e.message).slice(0, 200));
+  }
+
+  console.log("── 任务计划自己的记录（PowerShell）──");
+  console.log("  Get-ScheduledTaskInfo -TaskName 'RadarBloxSnapshot'   # LastTaskResult：0=成功 · 267009=正在跑 · 1=失败");
 }
 
 async function main() {
+  if (doStatus) return status();
   const cfg = loadConfig();
   const outFile = dataPath(cfg, "roblox-upcoming.html");
   const at = iso();
@@ -83,12 +161,13 @@ async function main() {
   }
 
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
-  fs.writeFileSync(outFile, stampHtml(res.html, at, games), "utf8");
+  fs.writeFileSync(outFile, stampHtml(res.html, at, games.length, res.via), "utf8");
   const ageNote = "抓取时间 " + at.slice(0, 16).replace("T", " ") + "Z";
   say("已写入 " + outFile + "（" + ageNote + "）");
 
   if (!doPush) {
     say("未加 --push：只写了本地文件。让 CI 读到它需要提交到 radar-data 分支（见 --push）。");
+    appendLog("OK " + games.length + " 条 via=" + res.via + " 抓取=" + at + " push=no");
     console.log("OK " + games.length + " 条 · " + ageNote + " · 仅本地");
     return;
   }
@@ -127,6 +206,7 @@ async function main() {
     git(tmp, ["push", "-q", "origin", "HEAD:radar-data"]);
     const sha = git(tmp, ["rev-parse", "--short", "HEAD"]);
     say("已推送 " + sha + " → radar-data（不带 force；若是被 CI 抢先 force push，下一轮再试即可）");
+    appendLog("OK " + games.length + " 条 via=" + res.via + " 抓取=" + at + " push=" + sha);
     console.log("OK " + games.length + " 条 · " + ageNote + " · 已推送 " + sha);
   } finally {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* 临时目录清不掉不影响结果 */ }
@@ -135,6 +215,8 @@ async function main() {
 
 main().catch((e) => {
   log("warn", "BloxInformer 快照抓取失败：" + e.message + "（未覆盖旧快照）");
+  // 失败也要留痕：任务计划不保存 stdout，不写日志的话半夜失败只能靠 LastTaskResult=1 猜
+  appendLog("FAIL " + String(e.message).slice(0, 200));
   console.log("FAIL " + String(e.message).slice(0, 300));
   process.exitCode = 1;
 });

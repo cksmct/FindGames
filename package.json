@@ -14,6 +14,7 @@
     "watchlist": "node src/collect.mjs --only-watchlist",
     "roblox-snapshot": "node src/save-roblox-snapshot.mjs",
     "roblox-snapshot:push": "node src/save-roblox-snapshot.mjs --push",
+    "roblox-snapshot:status": "node src/save-roblox-snapshot.mjs --status",
     "report": "node src/report.mjs",
     "export": "node src/report.mjs --csv",
     "serve": "node src/serve.mjs",
