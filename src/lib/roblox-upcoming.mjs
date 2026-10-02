@@ -453,6 +453,15 @@ export async function waybackLatestViaCdx(pageUrl = PAGE) {
  *   现在 `diag` 会进 watchlist.json 的 stats + 一条 note，页面与 radar-data 里都能查。
  * @returns {Promise<{items:Array, snapshotAt:string, source:string, stale:boolean, diag:Array}>}
  */
+/**
+ * 读快照文件自带的抓取时间戳（`src/save-roblox-snapshot.mjs` 写在第一行的 HTML 注释）。
+ * 为什么不能只看文件 mtime：`git archive` 检出不保留 mtime（会设成检出时刻）→ 旧快照会被算成"刚抓的"。
+ */
+export function readSnapshotStamp(html) {
+  const m = String(html || "").slice(0, 400).match(/radar-snapshot:\s*(\d{4}-\d{2}-\d{2}T[\d:.]+Z)/);
+  return m ? m[1] : "";
+}
+
 export async function loadRobloxUpcoming(cfg) {
   const w = cfgOf(cfg);
   const fs = await import("node:fs");
@@ -480,16 +489,27 @@ export async function loadRobloxUpcoming(cfg) {
   try {
     if (fs.existsSync(overrideFile)) {
       const st = fs.statSync(overrideFile);
-      const ageDays = (now - st.mtimeMs) / 86400000;
+      const html = fs.readFileSync(overrideFile, "utf8");
+      // 🛑 时间戳必须优先读**文件里自带的**：git 检出不保留 mtime（`git archive` 会把 mtime 设成检出时刻），
+      //    只看 mtime 会把"7 周前的快照"在 CI 里显示成"刚刚抓的" —— 那是造假。
+      //    `src/save-roblox-snapshot.mjs` 会在第一行写 `<!-- radar-snapshot: <ISO> ... -->`。
+      const stamped = readSnapshotStamp(html);
+      const refMs = stamped ? new Date(stamped).getTime() : st.mtimeMs;
+      const ageDays = (now - refMs) / 86400000;
       if (cfg._robloxHtmlPath || ageDays <= (w.overrideMaxDays || 3)) {
-        const raw = parseBloxInformer(fs.readFileSync(overrideFile, "utf8")).games;
-        const snapAt = iso(new Date(st.mtimeMs));
+        const raw = parseBloxInformer(html).games;
+        const snapAt = iso(new Date(refMs));
         save(raw, snapAt, "local-override");
-        diag.push({ ch: "local-override", ok: true, info: raw.length + " 条 · 文件龄 " + ageDays.toFixed(2) + " 天" });
+        diag.push({
+          ch: "local-override", ok: true,
+          info: raw.length + " 条 · " + (stamped
+            ? "抓取于 " + stamped.slice(0, 16).replace("T", " ") + "Z（文件自带时间戳）"
+            : "无时间戳，按文件 mtime " + ageDays.toFixed(2) + " 天（git 检出不保留 mtime，可能失真）"),
+        });
         return { items: raw, snapshotAt: snapAt, source: "local-override", stale: false, diag };
       }
       log("dim", `  Roblox 即将发售：本地覆盖文件已过期（${ageDays.toFixed(1)} 天 > ${w.overrideMaxDays} 天），改用直连`);
-      diag.push({ ch: "local-override", ok: false, info: `文件已过期 ${ageDays.toFixed(1)} 天 > ${w.overrideMaxDays} 天` });
+      diag.push({ ch: "local-override", ok: false, info: `快照已过期 ${ageDays.toFixed(1)} 天 > ${w.overrideMaxDays} 天${stamped ? "（时间戳 " + stamped.slice(0, 10) + "）" : ""}` });
     } else {
       diag.push({ ch: "local-override", ok: false, info: "data/roblox-upcoming.html 不存在" });
     }
@@ -527,6 +547,14 @@ export async function loadRobloxUpcoming(cfg) {
     } catch (e) {
       lastErr = e;
       log("dim", `  Roblox 即将发售：直连失败（${e.message}）`);
+      // 四档全 403 = 机房 IP 被 CF 拦（换指纹无效）→ 直接把"正路"写进产物，别让人自己猜
+      const tries = diag.filter((d) => /^(fetch|curl)/.test(d.ch));
+      if (tries.length >= 2 && tries.every((d) => /403/.test(d.info))) {
+        diag.push({
+          ch: "hint", ok: false,
+          info: "四档全 403 → 机房 IP 被 Cloudflare 拦（换 TLS 指纹无效，实测 2026-10-02）→ 正路是本机当取页器：node src/save-roblox-snapshot.mjs --push",
+        });
+      }
     }
   } else {
     diag.push({ ch: "direct", ok: false, info: "robloxUpcoming.directFetch=false（配置关掉了直连）" });

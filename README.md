@@ -1647,26 +1647,56 @@ Cloudflare 拦的是 **TLS / HTTP-2 指纹**（Node 的握手特征明显不是�
 > 这个层是**通用**的：以后任何被 Cloudflare 挡住的来源（robipedia / allthings.how / 其它 wiki）
 > 都走同一个 `fetchPage()`，不要再退回 Wayback。
 
-**🆕 2026-10-02：单档 curl 不够用 → 多档 profile + 把失败写进产物**
+**🆕 2026-10-02：机房（GitHub runner）**整条直连路都走不通**了 → 改成「本机当取页器」**
 
-发现的真问题：**在 GitHub runner（Azure IP）上直连一直失败**，于是每轮都退到 Wayback ——
-而 Wayback 上只有 **2026-08-13** 的快照（7 周前），线上 Roblox 未发售清单的日期/状态全是 8 月的。
-更糟的是**这个失败只写在 CI 日志里**（`log("dim", ...)`），页面和 `radar-data` 里都看不到 → 等于静默降级。
+先说结论（实测，不是推断）。同一份代码、同一时刻，两台机器的取页结果：
 
-两处改动：
+| 通道 | 本机（家宽） | GitHub runner（Azure） |
+|---|---|---|
+| `fetch`（undici） | ❌ 403 人机验证页 · 5.8KB | ❌ 403 人机验证页 · 5.9KB |
+| `curl:plain` | ✅ **200 · 200,387B（60 条）** | ❌ **403** |
+| `curl:chrome-h2`（补全 Chrome 头 + HTTP/2 + TLS1.3） | — | ❌ **403** |
+| `curl:http1`（强制 HTTP/1.1） | — | ❌ **403** |
 
-| 改动 | 说明 |
+→ 差别在 **IP**，不在指纹（能换的指纹都换过了）→ 机房那条路**短期无解**。
+
+**修法：把「本机」变成取页器**（流水线本来就有一条**最高优先级**的通道 `data/roblox-upcoming.html`，
+只是从来没人喂过它）：
+
+```bash
+node src/save-roblox-snapshot.mjs --push      # = npm run roblox-snapshot:push
+```
+
+它做四件事：本机 `curl` 抓页面 → 解析校验（**< 10 条就拒绝覆盖**，绝不写空文件）→
+写 `data/roblox-upcoming.html`（第一行带**真实抓取时间戳**，见下）→ 在临时目录里把这一个文件
+提交到 `radar-data` 分支（**不碰你的工作区、不 force push**，被 CI 抢先就下一轮再试）。
+
+之后 CI 走第 ① 档：`source: local-override`，页面显示「本地导入的页面」+ 真实抓取时间，**完全不碰 Cloudflare**。
+
+Windows 定时任务（每小时一次，DOM 的 :05；注意要 **你已登录** 且 git 凭据可用）：
+
+```powershell
+schtasks /create /tn "RadarBloxSnapshot" /sc hourly /mo 1 ^
+  /tr "node d:\Source\Skills\findnews\src\save-roblox-snapshot.mjs --push --quiet" /st 00:05
+```
+
+三条不要改的约定：
+
+| 约定 | 为什么 |
 |---|---|
-| `curl` 拆成**三档 profile 依次试** | `plain`（原样）→ `chrome-h2`（补全 Chrome 头：`sec-ch-ua` / `sec-fetch-*` / `priority` + 强制 HTTP/2 + TLS 上限 1.3）→ `http1`（反向强制 HTTP/1.1）。同一 IP 下"指纹"是变量（本地实测：undici 403 / curl 200 就是证据），多一档就多一次机会；三档各有取舍，不堆重复尝试 |
-| **逐档结果随产物下发**（`stats.robloxDiag` + 一条 note） | 形如 `❌ fetch（HTTP 403 人机验证页 · 5847B）· ✅ curl:plain（200387B）`；失败时 note 会明确写「直连（含全部 curl 档位）都没通，这份清单来自 wayback:xxx，快照日期 YYYY-MM-DD」 |
+| **抓不到就不覆盖**（HTTP 非 2xx / 解析 < 10 条 → 失败退出） | 空文件会被下游读成"没有即将发售的游戏"，比旧数据更坏（与"抓 0 条就中止"同一条铁律） |
+| **时间戳写进文件里**（`<!-- radar-snapshot: <ISO> ... -->`），`loadRobloxUpcoming` 优先读它 | `git archive` 检出不保留 mtime（会设成检出时刻）→ 只看 mtime 的话，一份 7 周前的快照在 CI 里会显示成"刚刚抓的"= 造假 |
+| 只推**一个文件**到 `radar-data`，不 force | 该分支是 CI 每轮单提交 force 覆盖的；我们只做 fast-forward 补齐，撞车就重试（状态缓存丢了也无害） |
 
-> 🛑 配套的一条：**降级来的缓存不享受 1 小时 TTL 短路**（`cacheDegraded`）。否则"退到 Wayback"这件事会被自己固化 1 小时——
-> 既让一份几周前的快照被当成新鲜数据用，也让"直连为什么不通"永远查不出来（实测踩到，见 CHANGELOG §24.1）。
-
-**如果连 curl 三档都不通（机房 IP 被 CF 按 IP 声誉挑战）**：正路是**让本机当取页器**——
-本机 `curl` 直连实测稳过，而 `data/roblox-upcoming.html` 本来就是**最高优先级的通道**
-（`--roblox-html` 手动喂 / 放进 `data/` 随 `radar-data` 分支传下去，CI 就不必碰 CF）。
-注意 `directFetch: false` 可以彻底关掉机房直连，避免每轮白打三次。
+> 🛑 配套的两条（都在 2026-10-02 同一次修复里）：
+> **① 逐档结果随产物下发**（`stats.robloxDiag` + 一条 note）——失败原因不能只躺在 CI 日志里，
+> 形如 `❌ fetch（HTTP 403 人机验证页）· ❌ curl:plain（403）· ❌ curl:chrome-h2（403）· ❌ curl:http1（403）· ❌ hint（四档全 403 → 机房 IP 被 CF 拦…）`；
+> 成功了就写 `✅ local-override（60 条 · 抓取于 2026-10-02 12:42Z（文件自带时间戳））`。
+> **② 降级来的缓存不享受 1 小时 TTL 短路**（`cacheDegraded`）——否则"退到 Wayback"会被自己固化 1 小时，
+> 既让几周前的快照被当成新鲜数据，也让"直连为什么不通"永远查不出来（实测踩到，见 CHANGELOG §24.1）。
+>
+> 想彻底不浪费机房那 4 次必然失败的请求：`robloxUpcoming.directFetch: false`
+> （关掉直连后顺序是：本机快照 → 缓存 → Wayback）。
 
 #### ⚖️ 「相对基准词（GPTs）」共测（2026-09-30 新增）
 

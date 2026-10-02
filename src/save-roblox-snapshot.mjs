@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+/**
+ * 在本机抓一份 BloxInformer「即将发售」页面，喂给流水线。
+ *
+ * ── 为什么需要它（2026-10-02 实测，证据在 docs/CHANGELOG.md §24）────────────────
+ * 机房 IP（GitHub runner / Azure）**被 Cloudflare 直接 403**：实测四档全灭
+ *   fetch 403（人机验证页 · 5.8KB）· curl:plain 403 · curl:chrome-h2 403 · curl:http1 403
+ * 而本机（家宽）curl:plain **200 + 200KB 完整页面**。
+ *   → 差别在 **IP**，不在指纹（换指纹的三档都试过了）→ 机房那条路走不通，正路是"本机当取页器"。
+ *
+ * 好消息：流水线本来就有一条**最高优先级**的通道 —— `data/roblox-upcoming.html`
+ * （`loadRobloxUpcoming` 的第 ① 档，`--roblox-html` 用的也是它），只是从来没人自动喂过。
+ * 这个脚本就是那个"喂"的动作：本机 curl → 写进 `data/` → 随 `radar-data` 分支上传 → CI 直接读。
+ *
+ * ── 用法 ──────────────────────────────────────────────────────────────────────
+ *   node src/save-roblox-snapshot.mjs                # 只写 data/roblox-upcoming.html
+ *   node src/save-roblox-snapshot.mjs --push         # 再提交到 radar-data 分支（CI 会读到）
+ *   node src/save-roblox-snapshot.mjs --push --quiet # 定时任务用（stdout 只留一行结论）
+ *
+ * 定时任务（Windows，每小时第 5 分钟；命令见 README「机房取不到 CF 时：本机当取页器」）：
+ *   schtasks /create /tn "RadarBloxSnapshot" /sc hourly /mo 1 ^
+ *     /tr "node d:\Source\Skills\findnews\src\save-roblox-snapshot.mjs --push --quiet" /st 00:05
+ *
+ * ── 三条硬约定 ────────────────────────────────────────────────────────────────
+ *   ① **抓不到就不覆盖**：HTTP 非 2xx / 解析不出 ≥10 条 → 直接失败退出，绝不写空文件
+ *      （空文件会让 CI 以为"没有即将发售的游戏"，比旧数据更坏）。
+ *   ② **文件自带真实抓取时间戳**（`<!-- radar-snapshot: <ISO> via=local-curl games=N -->`）：
+ *      git 检出不保留 mtime（`git archive` 会把 mtime 设成检出时刻），
+ *      没有这个戳，"7 周前的快照"在 CI 里会显示成"刚刚抓的" —— 那是造假。
+ *   ③ **push 只碰 radar-data 分支的一个文件**：在临时目录里做 depth=1 克隆，
+ *      不碰你的工作区/索引，也**不 force push**（撞上 CI 正在写就重试下一轮）。
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { loadConfig, dataPath, iso, log } from "./lib/util.mjs";
+import { fetchPage } from "./lib/web-fetch.mjs";
+import { parseBloxInformer } from "./lib/roblox-upcoming.mjs";
+
+const PAGE = "https://bloxinformer.com/upcoming-roblox-games/";
+const MIN_GAMES = 10;          // 少于这个数说明页面结构变了或抓到半截，别覆盖旧快照
+const args = process.argv.slice(2);
+const doPush = args.includes("--push");
+const quiet = args.includes("--quiet");
+
+const say = (...a) => { if (!quiet) console.log(...a); };
+
+/**
+ * 跑一条 git 命令并**把输出抓回来**（不要 inherit：git 的进度写在 stderr 上，
+ *   PowerShell 会把它当成 NativeCommandError 报红；而且 inherit 时返回值是 null，
+ *   上一版就因此在 `git clone` 成功后误判成失败 —— 见 §24.2 的实测）。
+ * 失败时把 git 自己的 stderr 带进异常，便于定位。
+ */
+function git(cwd, argv) {
+  try {
+    const out = execFileSync("git", argv, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    return String(out == null ? "" : out).trim();
+  } catch (e) {
+    const msg = String((e && (e.stderr || e.stdout || e.message)) || "").trim();
+    throw new Error("git " + argv.join(" ") + " → " + msg.slice(0, 300));
+  }
+}
+
+/** 拼快照文件：第一行是自带时间戳的注释（解析器不依赖它，只是给"新鲜度"用） */
+function stampHtml(html, at, games) {
+  return "<!-- radar-snapshot: " + at + " via=local-curl games=" + games + " -->\n" + html;
+}
+
+async function main() {
+  const cfg = loadConfig();
+  const outFile = dataPath(cfg, "roblox-upcoming.html");
+  const at = iso();
+
+  say("取页：" + PAGE);
+  const res = await fetchPage(PAGE, { timeoutMs: 30000, label: "bloxinformer/upcoming" });
+  const games = parseBloxInformer(res.html).games;
+  say("通道 " + res.via + " · 页面 " + res.html.length + "B · 解析出 " + games.length + " 条");
+  if (games.length < MIN_GAMES) {
+    throw new Error("只解析出 " + games.length + " 条（< " + MIN_GAMES + "）—— 不覆盖旧快照，请人工看一眼页面结构是否变了");
+  }
+
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, stampHtml(res.html, at, games), "utf8");
+  const ageNote = "抓取时间 " + at.slice(0, 16).replace("T", " ") + "Z";
+  say("已写入 " + outFile + "（" + ageNote + "）");
+
+  if (!doPush) {
+    say("未加 --push：只写了本地文件。让 CI 读到它需要提交到 radar-data 分支（见 --push）。");
+    console.log("OK " + games.length + " 条 · " + ageNote + " · 仅本地");
+    return;
+  }
+
+  // ── 把文件提交到 radar-data 分支（临时克隆，不碰工作区、不 force）──
+  const repoRoot = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
+  const remote = git(repoRoot, ["remote", "get-url", "origin"]);
+  const userName = (() => { try { return git(repoRoot, ["config", "user.name"]) || "radar-snapshot"; } catch { return "radar-snapshot"; } })();
+  const userMail = (() => { try { return git(repoRoot, ["config", "user.email"]) || "radar-snapshot@local"; } catch { return "radar-snapshot@local"; } })();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "radar-blox-"));
+  try {
+    say("克隆 radar-data（depth=1）→ " + tmp);
+    let cloned = false;
+    try {
+      // -q：git 的进度会写 stderr，被调用方的 shell（PowerShell）当成 NativeCommandError 报红；
+      //     报错信息本身照旧保留（-q 只压进度）
+      git(tmp, ["clone", "-q", "--depth=1", "--branch", "radar-data", "--single-branch", remote, "."]);
+      cloned = true;
+      say("克隆成功（radar-data 最新状态）");
+    } catch (e) {
+      say("radar-data 克隆失败（可能分支还不存在）：" + String(e.message).slice(0, 160));
+    }
+    if (!cloned && !fs.existsSync(path.join(tmp, ".git"))) {
+      git(tmp, ["init", "-q"]);
+      git(tmp, ["remote", "add", "origin", remote]);
+      git(tmp, ["checkout", "-q", "--orphan", "radar-data"]);
+      say("已改用 init --orphan radar-data");
+    }
+    fs.mkdirSync(path.join(tmp, "data"), { recursive: true });
+    fs.copyFileSync(outFile, path.join(tmp, "data", "roblox-upcoming.html"));
+    git(tmp, ["add", "data/roblox-upcoming.html"]);
+    git(tmp, ["-c", "user.name=" + userName, "-c", "user.email=" + userMail, "commit", "-q", "-m", "blox-snapshot: " + at + " (" + games.length + " games, local curl)"]);
+    say("提交完成，推送 origin radar-data");
+    git(tmp, ["push", "-q", "origin", "HEAD:radar-data"]);
+    const sha = git(tmp, ["rev-parse", "--short", "HEAD"]);
+    say("已推送 " + sha + " → radar-data（不带 force；若是被 CI 抢先 force push，下一轮再试即可）");
+    console.log("OK " + games.length + " 条 · " + ageNote + " · 已推送 " + sha);
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* 临时目录清不掉不影响结果 */ }
+  }
+}
+
+main().catch((e) => {
+  log("warn", "BloxInformer 快照抓取失败：" + e.message + "（未覆盖旧快照）");
+  console.log("FAIL " + String(e.message).slice(0, 300));
+  process.exitCode = 1;
+});

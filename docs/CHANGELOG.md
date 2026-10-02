@@ -935,6 +935,49 @@ diag=[{"ch":"fetch","ok":false,"info":"HTTP 403 人机验证页 · 5847B"},
 修法：`cacheDegraded = source 不是 direct*/local-override` → **降级缓存不享受 TTL 短路**，
 照旧在出口 ⑤ 当兜底，但每轮都会重试直连；diag 里如实写「缓存来自降级通道（wayback:latest）→ 本轮仍重试直连」。
 
+#### 24.2 定位到根因：机房 IP 被 CF 直接 403 → 改成「本机当取页器」（2026-10-02）
+
+去掉缓存短路后的下一轮，diag 终于把四档结果全打出来了：
+
+```
+❌ local-override（不存在）· ❌ cache（降级缓存 → 仍重试直连）
+❌ fetch（HTTP 403 人机验证页 · 5851B）
+❌ curl:plain（403） ❌ curl:chrome-h2（403） ❌ curl:http1（403）
+✅ wayback:cached-url（快照 2026-08-13）
+fetchError：bloxinformer/upcoming 取页失败：fetch HTTP 403（人机验证页）· curl(plain) 403 · curl(chrome-h2) 403 · curl(http1) 403
+```
+
+**四档全是 403 → 差别在 IP，不在指纹**（能换的指纹都换过了）。同一时刻本机 `curl:plain` 是 200 + 200,387B。
+所以"换个取页器"这条路在机房无解 —— 除非有别的出口 IP。
+
+**修法：让本机当取页器**。流水线本来就有一条**最高优先级**的通道 `data/roblox-upcoming.html`
+（`loadRobloxUpcoming` 的第 ① 档 / `--roblox-html`），只是从来没被自动喂过：
+
+| 新增/改动 | 内容 |
+|---|---|
+| 🆕 `src/save-roblox-snapshot.mjs` | 本机 curl 抓页面 → 解析校验（**< 10 条拒绝覆盖**）→ 写 `data/roblox-upcoming.html`（第一行带真实抓取时间戳）→ `--push` 时在**临时目录** depth=1 克隆 `radar-data`、只提交这一个文件、**fast-forward 推送**（不 force、不碰工作区） |
+| 🆕 `package.json` | `npm run roblox-snapshot` / `roblox-snapshot:push` |
+| `roblox-upcoming.mjs` | 新增 `readSnapshotStamp()`：本地覆盖通道**优先读文件自带时间戳**，其次才 mtime —— `git archive` 检出不保留 mtime，只看 mtime 会把 7 周前的快照算成"刚抓的"（造假）；四档全 403 时额外写一条 `hint`，直接把"正路"写进产物 |
+| `README.md` | 「机房（GitHub runner）整条直连路都走不通了 → 改成『本机当取页器』」一节：两台机器的逐通道对照表 + 用法 + Windows 定时任务 + 三条不要改的约定 |
+
+**验收（本地）**
+
+```
+$ node src/save-roblox-snapshot.mjs --push
+通道 curl:plain · 页面 200387B · 解析出 60 条
+已写入 data/roblox-upcoming.html（抓取时间 2026-10-02T12:42Z）
+已推送 2db6a57 → radar-data          ← b906543..2db6a57 HEAD -> radar-data（fast-forward，未 force）
+$ 加载器读到的通道：source= local-override | snapshotAt= 2026-10-02T12:40Z | items= 60
+  diag= [{"ch":"local-override","ok":true,"info":"60 条 · 抓取于 2026-10-02 12:40Z（文件自带时间戳）"}]
+```
+
+**待验收（下一轮 CI）**：产物应是 `robloxSource: local-override`、快照日期为**当天**、
+items 明显多于 23 条（原来那份 8-13 存档里 41 条有 18 条早已发售被剔掉）。
+
+**这条路的代价（如实说）**：依赖本机在线（定时任务每小时跑一次）。本机连续 >3 天不开，
+`overrideMaxDays` 会让快照过期 → CI 退回 Wayback（页面会明说"来自 wayback、快照日期 X"）。
+另外它只解决 Roblox 侧的取页；Trends / 雷达那些通道机房是通的，不受影响。
+
 ---
 
 ## 相关文档
