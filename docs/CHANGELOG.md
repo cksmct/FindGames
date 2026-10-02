@@ -808,6 +808,80 @@ itch 原页标题是 `Dear Fridge, by Magister Waldemar`（itch 标准格式「�
 > 📌 复盘：这次连着猜错两处 —— ①把 `GPTs` 当成 GPT/ChatGPT 的量级（实际均值 1）；②提议换成比 GPTs 大 30~60 倍的
 > `online games`。根因都是**没先读 `config.json` 与前端那行回退注释就凭印象推** ✗。已如实补进文档。
 
+### 23. 临门（0~6 天）留在潜伏列表：把「进清单」与「转正」解耦（2026-10-02）
+
+**起因（用户提问）**：「为什么已上架 1-6 天有，即将上架的就从 7 天后起，1-6 天的游戏一个都没有？」
+
+复算本地快照（`data/watchlist.json` 2026-09-30 · 95 条）——问题是**结构性的，不是数据缺失**：
+
+```
+已上架 0/2/3/4/5/8/9/13/19/33/56 天  = 39 条（window=fresh，全是 iOS）
+7 天后起（7~28 天）                  = 26 条（window=close）
+未定档                              = 30 条（window=far）
+1~6 天后                            = 0 条
+```
+
+根因：`watchlist.includeTooLate: false` 把临门档整个挡在清单外（Steam 粗筛 `p.days >= 7`、组条目 `<7 continue`、
+Roblox `releaseInDays < 7 continue` 三处），而 **App Store 那一支没有这道闸** → 表上只剩"已上架的 1~6 天"，
+排序主键又把两者放在同一条轴上（`已上架 N 天` 与 `N 天后` 都是"N 天的事"）→ 视觉上就是中间空一段。
+
+**用户口径**：「1~6 天留在潜伏列表，最好也包含即将上架的 Roblox 游戏。」
+
+**改法（关键是把两件事拆开，以前它们挤在同一个 `if` 里）**
+
+| 事项 | 规则 | 受 `includeTooLate` 影响？ |
+|---|---|---|
+| **进清单** | `0 ≤ 距发售 ≤ 6 天` 留下；已发售（<0 天）仍不进（潜伏列表只服务"还没上线"） | ✅ 决定显不显示 |
+| **转正** | Steam 临门 / 已发售 ≤14 天推进雷达队列（`prio 5` · `via=watchlist-live` · 带 `firstSeen`） | ❌ **无条件执行** |
+| 转正**数量** | 按**愿望单序位**只取最热的前 `promoteMaxPerRun`（默认 20） | ❌ 有界 |
+| Roblox 关联 | 临门条目也做官方 universeId 解析（否则永远没官方页链接、上线当轮认不出 `live`） | ✅ 跟随 |
+
+🛑 **为什么必须解耦**：旧代码是「`if (<7 天) { 转正; continue; }`」——一旦让临门留在清单，`continue` 不执行，
+转正也跟着消失：游戏在兑现日**既进不了雷达、潜伏期 `firstSeen` 也带不过去**（`lead` 又会变负，等于把 2026-09-25 修好的那条通路又切断）。
+
+**改动清单**
+
+- `src/lib/watchlist.mjs`：`DEFAULTS.includeTooLate` → `true`；新增 `keepInList()`（`days == null || (days >= 0 && (includeTooLate || days >= 7))`，
+  `false` 时与老行为**逐条等价**）；转正分支提到 `continue` 之前并去掉 `!includeTooLate` 前置条件；
+  `WINDOW_LABEL_ZH["too-late"]` → 「🔴 临门 ≤7 天（窗口窄）」；新增一条 note 说明"同时出现在两个页面"。
+- `config.json`：`watchlist.includeTooLate: false → true`；`maxItems: 120 → 260`（临门那批在 `popularcomingsoon` 里约 70 条，
+  上限不够就会把「未定档」挤出清单）。临门条目在 `wKey` 排序里**排最后** → 不抢 `enrichCount`（40）的详情请求配额。
+- `src/lib/upcoming.mjs` / `src/lib/roblox-upcoming.mjs`：档位名 `窗口已过（≤7 天）` → `临门（≤7 天，窗口很窄）`
+  （它现在是"窗口窄"的风险提示，不是"这条已被剔除"）；`steamWindowScore` 的 ≤7 天说明同步；
+  评分规则文本（`UPCOMING_RULES.bands` / `UPCOMING_RULES_EXTRA.items`）同步（铁律 7）。
+- `web/app.js`：`WINDOW_LABEL["too-late"]` 同步；`assessCell` 去掉已不成立的「清单只收 ≥7 天的条目」那句话。
+- `README.md`：窗口表 + 配置示例 + 一段带代价说明的改动记录；`docs/DESIGN.md`：新增 4.7（一个开关不该同时管两件事）。
+
+**解耦暴露的第二个问题：转正会失控（实测才发现）**
+
+旧代码之所以没暴雷，是因为 `steamItems` 的粗筛把 ≤7 天全滤掉了 → **转正实际只对"列表页日期不准、详情页才解析出 <7 天"的极少数条目生效**
+（上一轮 `steamPromoted: 0`，一条都没转）。现在临门留在清单 = 全部满足转正条件 → **实测一轮 65 条**
+（`popularcomingsoon` 前 100 条里约 70 条是 ≤7 天的），全部 `prio 5` 挤进队列，而队列每轮名额只有十几个（`fairShare` 还要分给别的来源）
+→ 会把其它来源饿死，并让一批零信号条目经"免曲线门槛"进 `games.json`。
+
+**修法**：`watchlist.promoteMaxPerRun`（默认 **20**），按**愿望单序位**取最热的前 N 条（越小越热 = 最该接班的），
+被截掉的留在清单里（上线后若真有量，雷达自己的来源会抓回来）。这符合项目一贯的"有界护栏"风格
+（`catalogDirect.maxPerRun` / `serpComp.maxPerRun` / `backfillPool` 同理）。
+
+**验收（本地实跑两轮，`--only-watchlist --wl-cmp-max 0`）**
+
+```
+第一轮（未加 cap）：总数 95 → 170；窗口 too-late 66 · fresh 38 · close 32 · build 1 · far 33
+                   0~6 天后 = 66 条（含 Roblox Beyond Nen 2 天后）；steamPromoted 65
+第二轮（加 cap）  ：总数 171；窗口 too-late 66 · fresh 38 · close 33 · build 1 · far 33
+                   转正：候选 65 → 取愿望单最热前 20（其余 45 条留在清单）
+断层已消失：已上架 N 天 ↔ 0/2/3/4/5/6 天后 ↔ 7 天后… 连成一条轴
+```
+
+> 📌 一处遗留：**第一轮是在 cap 之前跑的**，那 65 条已经进了队列（`.queue.json`，点文件、非上站产物）。
+> 它们会随 21 天 TTL 自然出清，也能被官方数据/曲线正常处理 —— 没有手工改状态文件（状态要如实反映"确实发生过"）。
+
+**代价（如实记）**：清单明显变长（95 → 171 条，`maxItems` 120 → 260），默认排序（按"距今"升序）的顶部
+以「临门 / 已上架」为主 —— 那是刻意保留的"最近要发生的事"。要回老行为：`watchlist.includeTooLate: false`
+（转正不受影响）。
+
+---
+
 ## 相关文档
 
 - `README.md` → 「体检与验收（两个自检命令）」· 「🎯 建站推荐」的七项评分与硬否决 · 「🚀 潜伏列表」

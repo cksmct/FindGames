@@ -318,7 +318,8 @@
     "steamPopularCount": 100,
     "comingSoonCount": 40,
     "comingSoonDays": 180,
-    "includeTooLate": false,
+    "includeTooLate": true,
+    "promoteMaxPerRun": 20,
     "serpCheck": {
       "enabled": true,
       "maxPerRun": 5,
@@ -346,7 +347,7 @@
     "enrichCount": 40,
     "enrichCacheDays": 7,
     "enrichDelayMs": 250,
-    "maxItems": 120,
+    "maxItems": 260,
     "mobile": {
       "ios": true,
       "maxAgeDays": 60,

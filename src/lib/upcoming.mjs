@@ -80,7 +80,9 @@ export function bandOf(score, o) {
   //   Roblox / Steam 两支才是真·未发售。
   const SB = opts.source === "appstore"
     ? { go: "值得先做", late: "已上线 >60 天（错过窗口）" }
-    : { go: "值得潜伏", late: "窗口已过（≤7 天）" };
+    // 🆕 2026-10-02：临门（0~6 天）现在留在清单里（用户口径），档位名如实写「临门」——
+    //   它是"窗口窄"的风险提示，不是"这条已被剔除"（剔除与否由 watchlist.includeTooLate 决定）。
+    : { go: "值得潜伏", late: "临门（≤7 天，窗口很窄）" };
   if (opts.source === "steam") { if (d != null) { if (d < 7) return { k: "too-late", t: SB.late }; } }
   if (opts.source === "appstore") { if (d != null) { if (d <= -60) return { k: "too-late", t: SB.late }; } }
   if (opts.saturated) return { k: "taken", t: "竞争已起（前十专用站 ≥5 个）" };
@@ -119,7 +121,7 @@ function wishScoreOf(rank) {
 /** 发售窗口：8~21 天是甜区（够时间做站、热度已在积累）；未定档给中性分（高愿望单 + 没定档恰恰是典型潜伏标的） */
 function steamWindowScore(d) {
   if (d == null) return { score: 55, why: "未定档（中性分：高愿望单 + 没定档恰恰是最典型的潜伏标的）" };
-  if (d < 7) return { score: 20, why: "还有 " + d + " 天（≤7 天：新站在 7 天内排不上去，清单本来也不收）" };
+  if (d < 7) return { score: 20, why: "还有 " + d + " 天（≤7 天：新站在 7 天内排不上去 —— 清单会显示（窗口标「临门」），但只能做一个快速长尾页）" };
   if (d <= 21) return { score: 100, why: "还有 " + d + " 天（8~21 天 = 甜区：够做站、热度已在积累）" };
   if (d <= 45) return { score: 78, why: "还有 " + d + " 天（22~45 天：偏早，但可先备内容）" };
   if (d <= 90) return { score: 55, why: "还有 " + d + " 天（46~90 天：太早，热度还没起来）" };
@@ -358,7 +360,7 @@ export const UPCOMING_RULES_EXTRA = {
   items: [
     "🛑 **未测维度权重跳过**（重新归一化），**不是 0 分**：「刚上架还没人评」是**真的没有数据**，不是口碑差；「竞争未测」也不等于没人做",
     "🛑 **跨来源不能直接比大小**：三个来源的维度不同（Steam 靠愿望单序位 · App Store 靠榜单名次与评分人数 · Roblox 靠官方状态与社区地基）→ 分数只在**同来源内**可比；跨来源请按「窗口 / 发售日」排",
-    "🛑 窗口与评分是两件事：评分高但只剩 7 天照样来不及（分档会直接标「窗口已过」）",
+    "🛑 窗口与评分是两件事：评分高但只剩 7 天照样来不及（分档会直接标「临门」，该条仍留在清单里、并照旧转正进雷达队列）",
     "🛑 分数高只说明「值得先盯」，不等于「值得建站」—— 上线后的可做性在「🎯 建站推荐」页（需求 / 内容面 / 竞争 / 新鲜度那套）",
   ],
   caveats: [],

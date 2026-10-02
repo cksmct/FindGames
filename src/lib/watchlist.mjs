@@ -38,7 +38,18 @@ const DEFAULTS = {
   steamPopularCount: 100,  // 愿望单榜取多少条（实测一页 100 条已覆盖到 ~6 周后，深翻页几乎全是"已发售/临门"）
   comingSoonCount: 40,     // 近发售窗口扫多少条（再按 comingSoonDays 过滤）
   comingSoonDays: 180,     // 窗口上限：潜伏要的是"还有时间建站"的那批
-  includeTooLate: false,   // ≤7 天就发售的默认不进清单（新站来不及排上去，只适合做快速长尾页）
+  // 🆕 2026-10-02（用户口径：「1~6 天留在潜伏列表，最好也包含即将上架的 Roblox 游戏」）：
+  //   临门（0~6 天）要不要**留在清单里**。true = 留（窗口标 too-late/临门，清单不再是
+  //   「已上架 N 天」直接跳到「7 天后」的断层）。false = 老行为（≤7 天不进清单）。
+  // 🛑 它**只管"显不显示"**，不管"转不转正"：Steam 的临门 / 刚发售条目无论开关都照旧
+  //   推进雷达队列（`via=watchlist-live`）—— 这两件事以前挤在同一个 if 里，是本次拆开的（见下方注释）。
+  includeTooLate: true,
+  // 🆕 2026-10-02：**转正有界**。临门条目现在会留在清单里 → 也就全部满足转正条件，
+  //   而 `popularcomingsoon` 前 100 条里约 70 条是 ≤7 天的（实测一轮转正 65 条，占满 prio 5）。
+  //   无限转正会把雷达队列变成"临门专场"（队列名额每轮只有十几个，会把其它来源挤掉），
+  //   并让一批零信号条目进 games.json → 所以按**愿望单序位**只取最热的 `promoteMaxPerRun` 条
+  //   （越小越热 = 最该接班的），其余留在清单里（上线后若真有量，雷达自己的来源会抓回来）。
+  promoteMaxPerRun: 20,
   minPlayers: 300,         // Roblox 侧在线人数下限（过滤刚上线还没量的体验）
   robloxSorts: ["up-and-coming"],
   robloxPerSort: 40,
@@ -89,7 +100,9 @@ export function parseRelease(raw, now = Date.now()) {
  *   build     30~180 天  ← 最佳潜伏窗口：够建站、够被收录
  *   far       >180 天或未定档
  *   close     ≤30 天（临门，窗口很窄）
- *   too-late  ≤7 天（新站来不及排上去，只适合做一个快速长尾页）
+ *   too-late  ≤7 天（临门：新站来不及排上去，只适合做一个快速长尾页）
+ *             🆕 2026-10-02：默认**留在清单里**（`includeTooLate: true`）—— 它在"兑现日"最该被看见，
+ *             窗口档只是如实标出"窗口窄"，不再是"剔除"的意思。
  *   live      已经上线（Roblox 侧）
  */
 export function windowOf(days) {
@@ -106,7 +119,9 @@ const WINDOW_LABEL_ZH = {
   fresh: "🆕 新上架 ≤60 天（手游）",
   close: "🟡 临门 ≤30 天",
   far: "⚪ 远期 / 未定档",
-  "too-late": "🔴 已来不及 ≤7 天",
+  // 🆕 2026-10-02：不再叫「已来不及」——临门（0~6 天）现在**就在清单里**，
+  //   档位名只描述事实（窗口窄），不冒充"该被剔除"。
+  "too-late": "🔴 临门 ≤7 天（窗口窄）",
   live: "🔵 已上线",
 };
 
@@ -327,11 +342,14 @@ export async function buildWatchlist(cfg, session) {
   }
 
   // ── 组条目 ──
-  // 先用榜单页自带的发售日粗筛一遍（省掉对"已来不及"游戏的详情请求），
+  // 先用榜单页自带的发售日粗筛一遍（省掉对"已发售"游戏的详情请求），
   // 并按【最终展示顺序】去补详情 —— 每轮详情请求有上限，必须让最该看的先拿到。
+  // 🆕 2026-10-02：临门（0~6 天）也进这份候选（`includeTooLate`），但**已发售（days<0）永远不进** ——
+  //   潜伏列表服务的是"还没上线"；临门条目在 enrich 排序里排最后（wKey），所以不会抢走详情配额。
   const wKey = (days) => { const k = windowOf(days); return WINDOW_ORDER[k] == null ? 9 : WINDOW_ORDER[k]; };
+  const keepInList = (days) => days == null || (days >= 0 && (w.includeTooLate || days >= 7));
   const steamItems = Array.from(steamMap.values())
-    .filter((s) => w.includeTooLate || (() => { const p = parseRelease(s.released, now); return p.days == null || p.days >= 7; })())
+    .filter((s) => keepInList(parseRelease(s.released, now).days))
     .sort((a, b) => wKey(parseRelease(a.released, now).days) - wKey(parseRelease(b.released, now).days) ||
       (a.rank || 1e9) - (b.rank || 1e9));
   const info = await enrichSteam(cfg, steamItems, w);
@@ -344,25 +362,31 @@ export async function buildWatchlist(cfg, session) {
     const meta = info.get(String(s.appid)) || {};
     const released = meta.releaseDate || s.released || "";
     const p = parseRelease(released, now);
-    // ≤7 天就发售的不进清单：新站在 7 天内不可能排上去（除非只要一个快速长尾页）。
-    // 未定档（days=null）的**要留** —— 高愿望单 + 没定档恰恰是最典型的"潜伏"标的。
-    if (!w.includeTooLate && p.days != null && p.days < 7) {
-      // 🆕 2026-09-25：**发售即转正**（Steam 侧一直缺的"潜伏 → 上线"接班）。
-      //    旧版把"临门 ≤7 天 / 已发售"的直接丢弃 —— 潜伏盯了几个月的游戏在兑现日
-      //    从清单消失，且永远不会进建站推荐（转正逻辑此前只存在于 Roblox 分支）。
-      //    现在：临门（0~7 天）与已发售 ≤14 天的推进雷达队列 —— prio 5、via=watchlist-live
-      //    （免"必须有 Trends 曲线"门槛）、带 firstSeen；清单本体仍只服务"还没上线"。
-      if (p.days >= -14 && s.appid) {
-        steamPromote.push({
-          name: s.name, source: "steam", kind: "new", url: s.url,
-          appid: Number(s.appid),
-          prio: 5,
-          via: "watchlist-live",
-          firstSeen: markFirstSeen(s.name),
-        });
-      }
-      continue;
+    // 🆕 2026-09-25：**发售即转正**（Steam 侧一直缺的"潜伏 → 上线"接班）。
+    //    旧版把"临门 ≤7 天 / 已发售"的直接丢弃 —— 潜伏盯了几个月的游戏在兑现日
+    //    从清单消失，且永远不会进建站推荐（转正逻辑此前只存在于 Roblox 分支）。
+    //    现在：临门（0~7 天）与已发售 ≤14 天的推进雷达队列 —— prio 5、via=watchlist-live
+    //    （免"必须有 Trends 曲线"门槛）、带 firstSeen。
+    // 🛑 2026-10-02：这一支与"留在清单"**解耦**了（以前挤在同一个 if 里）——
+    //    否则一旦把临门条目留在清单，`continue` 不执行，转正也跟着消失：游戏在兑现日
+    //    既进不了雷达，潜伏期的 firstSeen 也带不过去（lead 又会变负）。
+    //    现在两件事各自判断：**转正无条件做**，**显示与否看 includeTooLate**。
+    if (p.days != null && p.days < 7 && p.days >= -14 && s.appid) {
+      steamPromote.push({
+        name: s.name, source: "steam", kind: "new", url: s.url,
+        appid: Number(s.appid),
+        prio: 5,
+        via: "watchlist-live",
+        firstSeen: markFirstSeen(s.name),
+        // 只用于下面的**转正排序/截断**（不进队列，免得队列里多一个没人读的字段）
+        wishRank: s.rank == null ? 1e9 : s.rank,
+      });
     }
+    // 已经发售的不进清单（潜伏列表只盯没上线的）
+    if (p.days != null && p.days < 0) continue;
+    // 临门（0~6 天）：默认留住；includeTooLate=false 时退回老行为（不进清单，只转正）。
+    // 未定档（days=null）的**要留** —— 高愿望单 + 没定档恰恰是最典型的"潜伏"标的。
+    if (!w.includeTooLate && p.days != null && p.days < 7) continue;
     const key = String(s.name).toLowerCase();
     seenName.add(key);
     items.push({
@@ -417,17 +441,28 @@ export async function buildWatchlist(cfg, session) {
     }
   }
   // ── Steam 发售即转正：推进雷达队列（与 Roblox 的 watchlist-live 共用同一套下游链路）──
+  // 🆕 2026-10-02：**有界**（见 DEFAULTS.promoteMaxPerRun 的注释）——按愿望单序位取最热的前 N 条。
   let steamPromoted = 0;
-  if (steamPromote.length) {
+  const promoteCap = w.promoteMaxPerRun == null ? 20 : Math.max(0, Number(w.promoteMaxPerRun));
+  const promoteAll = steamPromote.length;
+  const promoteKept = promoteAll > promoteCap
+    ? steamPromote.slice().sort((a, b) => a.wishRank - b.wishRank).slice(0, promoteCap)
+    : steamPromote;
+  const promoteSkipped = promoteAll - promoteKept.length;
+  if (promoteKept.length) {
     try {
       const knownDoc = readJson(dataPath(cfg, "games.json"), { items: [] });
       const knownNames = new Set((knownDoc.items || []).map((x) => String(x.name).toLowerCase()));
-      const res = pushQueue(cfg, steamPromote, knownNames);
+      // wishRank 只用于上面的排序/截断，别带进队列（队列里没人读它，只会变成噪音字段）
+      const res = pushQueue(cfg, promoteKept.map((x) => { const c2 = Object.assign({}, x); delete c2.wishRank; return c2; }), knownNames);
       // added + bumped 都算"本轮交给了雷达"：已在队列里的会被抬优先级而不是重复入队。
       steamPromoted = res.added + (res.bumped || 0);
-      notes.push("Steam **发售即转正**：" + steamPromote.length + " 条临门 / 已发售的游戏推进雷达队列（新增 " + res.added +
+      notes.push("Steam **发售即转正**：" + promoteKept.length + " 条临门 / 已发售的游戏推进雷达队列（新增 " + res.added +
         " · 提权 " + (res.bumped || 0) + "）—— 潜伏盯到上线后由「🎯 建站推荐」接班，潜伏期首见时间（firstSeen）随行，" +
-        "这是「发现提前量」正分的来源之一。");
+        "这是「发现提前量」正分的来源之一。" +
+        (promoteSkipped ? "🛑 **有界**：本轮候选 " + promoteAll + " 条 → 只取**愿望单序位最热**的前 " + promoteCap +
+          " 条（其余 " + promoteSkipped + " 条留在清单里，上线后若真有量由雷达自己的来源抓回来）—— 否则一轮 60+ 条 prio 5 " +
+          "会把队列名额吃光、把其它来源饿死。" : ""));
     } catch (e) {
       notes.push("Steam 发售即转正失败：" + e.message + "（不影响清单本体）");
     }
@@ -445,8 +480,10 @@ export async function buildWatchlist(cfg, session) {
     // 结果就地写回每个 entry（universeId / robloxPage / live / matchConfidence）。
     let rbxLink = null;
     try {
-      // 只给"能进清单的"做搜索解析：已经发售的（releaseInDays<0）和 ≤7 天的都会被下面的过滤器丢掉，
+      // 只给"能进清单的"做搜索解析：已经发售的（releaseInDays<0）会被下面的过滤器丢掉，
       // 给它们花搜索配额是浪费（搜索接口限流最严，每轮上限只有 12 次）。
+      // 🆕 2026-10-02：临门（0~6 天）现在会进清单 → 也给它做关联（否则那批永远没有官方页链接，
+      //   上线当轮也认不出 live，接班断一截）。
       const toLink = normalized.filter((g) => g.releaseInDays == null || g.releaseInDays >= (w.includeTooLate ? 0 : 7));
       rbxLink = await linkUpcomingToRoblox(toLink, cfg);
     } catch (e) {
@@ -513,6 +550,9 @@ export async function buildWatchlist(cfg, session) {
     for (const g of normalized) {
       // 数据可能过期：已经发售的条目默认剔除，但要计数（不静默吞）
       if (g.releaseInDays != null && g.releaseInDays < 0) { rbxDroppedPast++; if (w.dropPast !== false) continue; }
+      // 🆕 2026-10-02：临门（0~6 天，含"就是今天"）默认**留在清单**（includeTooLate: true）——
+      //   用户口径：「即将上架的 Roblox 游戏也要包含」。它们在清单里窗口标 too-late（临门、窗口窄），
+      //   但只要官方数据判定 live（有访问/在线）→ 下面仍会推进雷达队列接班。
       if (!w.includeTooLate && g.releaseInDays != null && g.releaseInDays < 7) continue;
       const key = g.name.toLowerCase();
       if (seenName.has(key)) continue;
@@ -848,6 +888,16 @@ export async function buildWatchlist(cfg, session) {
   for (const it of limited) stats.windows[it.window] = (stats.windows[it.window] || 0) + 1;
 
   notes.push("Steam 不公开愿望单数量：popularcomingsoon 的名次只作**热度代理**，不是绝对需求。");
+  // 🆕 2026-10-02（用户口径「1~6 天留在潜伏列表」）：把"进清单"与"转正"两件事说清楚，
+  //   否则页面看起来像"清单明知来不及还收了一批"。
+  if (w.includeTooLate) {
+    const late = limited.filter((x) => x.window === "too-late").length;
+    notes.push("🆕 **临门（0~6 天）现在也留在清单里**（`watchlist.includeTooLate: true`，" +
+      (late ? "本轮 " + late + " 条" : "本轮 0 条") + "）：以前这批被剔除，表格就从「已上架 5 天」直接跳到「7 天后」，中间空一段。" +
+      "现在窗口列如实标「🔴 临门 ≤7 天（窗口窄）」—— 那是**风险提示**，不是剔除的意思（新站在 7 天内确实排不上去，" +
+      "只适合做一个快速长尾页）。🛑 两件事已解耦：**转正**（Steam 临门/刚发售、Roblox 已可玩的条目推进雷达队列）" +
+      "与**是否显示**互不影响，所以同一款游戏可以同时出现在这里和「🎯 建站推荐」。");
+  }
   if (iosStat.total) {
     notes.push(`iOS 手游：来源 Apple 的 newfree/newpaid（Apple 在推的新面孔）+ topfree/topgrossing（**真·刚上线就冲榜**）` +
       `，再用 lookup 拿**真实上线日**过滤（榜上 ${iosStat.total} → 查详情 ${iosStat.picked} → 有日期 ${iosStat.dated}、无日期跳过 ${iosStat.undated}、超过 ${(w.mobile && w.mobile.maxAgeDays) || 60} 天 ${iosStat.tooOld}）。` +
