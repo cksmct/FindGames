@@ -1035,6 +1035,22 @@ radar-data 收到本机提交：blox-snapshot: 2026-10-02T12:55:19.189Z (61 game
 > 教训与铁律 5/8 同源：**"降级/失败"必须留下可读的痕迹**。前两次事故（`wayback 08-13` 静默用了 7 周、
 > 缓存把降级固化 1 小时）都是"失败没被写下来"，这次是"失败写下来了但**不成一行**"。
 
+**撞车路径是人为复现验证过的**（两个实例同时 `--push`，必然一个被拒）：
+
+```
+2026-10-02T13:20:36Z OK   61 条 … push=377bf4d          ← 赢家
+2026-10-02T13:21:07Z RETRY 第 1 次撞车（radar-data 被 CI force push 过），重新克隆最新 tip 再试
+2026-10-02T13:23:21Z OK   61 条 … push=377bf4d          ← 落败方重试后成功（不是 FAIL）
+```
+
+第一次复现时落败方写的是 `FAIL … nothing to commit, working tree clean` —— 又一个真 bug：
+撞车重试时远端可能**已有同一份内容**（本轮两个实例共享 `data/roblox-upcoming.html`，赢家刚写过），
+于是 `git add` 后无东西可提交、`git commit` 报错 → 被当成失败。
+**"没有可提交的东西" = 幂等成功**（`git diff --cached --quiet` 判空 → 记 OK，不再 commit/push），这条也补上了。
+
+> ⏱ 单轮耗时约 **1~3 分钟**（大头是 depth=1 克隆 `radar-data`，那份数据有几十 MB 级 JSON），
+> 所以 `LastTaskResult=267009`（正在跑）是正常的，别当成卡住。
+
 ---
 
 ## 相关文档

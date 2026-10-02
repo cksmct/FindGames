@@ -216,9 +216,19 @@ async function main() {
       fs.mkdirSync(path.join(tmp, "data"), { recursive: true });
       fs.copyFileSync(outFile, path.join(tmp, "data", "roblox-upcoming.html"));
       git(tmp, ["add", "data/roblox-upcoming.html"]);
-      git(tmp, ["-c", "user.name=" + userName, "-c", "user.email=" + userMail, "commit", "-q", "-m", "blox-snapshot: " + at + " (" + games.length + " games, local curl)"]);
-      git(tmp, ["push", "-q", "origin", "HEAD:radar-data"]);
-      sha = git(tmp, ["rev-parse", "--short", "HEAD"]);
+      // 🛑 "没有可提交的东西"**不是失败**：撞车重试时，最新 tip 上可能已经有**同一份内容**
+      //    （实测：两个实例并发时，落败的一方重试时远端已含内容相同的快照 —— 因为本地那个
+      //      `data/roblox-upcoming.html` 是共享的，赢家刚写过）→ 这算成功（幂等），照旧记 OK。
+      let noChange = false;
+      try { git(tmp, ["diff", "--cached", "--quiet"]); noChange = true; } catch { noChange = false; }
+      if (noChange) {
+        sha = git(tmp, ["rev-parse", "--short", "HEAD"]);
+        say("远端已有相同内容（无需推送）—— 幂等成功，记 OK");
+      } else {
+        git(tmp, ["-c", "user.name=" + userName, "-c", "user.email=" + userMail, "commit", "-q", "-m", "blox-snapshot: " + at + " (" + games.length + " games, local curl)"]);
+        git(tmp, ["push", "-q", "origin", "HEAD:radar-data"]);
+        sha = git(tmp, ["rev-parse", "--short", "HEAD"]);
+      }
     } catch (e) {
       lastErr = e;
       const collide = /rejected|fetch first|non-fast-forward/i.test(String(e.message));

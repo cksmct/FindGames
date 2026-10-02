@@ -1711,7 +1711,8 @@ Get-Content .\logs\roblox-snapshot.log -Tail 5 -Encoding UTF8
 ```
 
 **正常长什么样**：`--status` 里"本机"与"线上"两段都是 ✅ 且年龄 ≤ 90 分钟；日志最后一行是 `OK … push=<sha>`；
-`LastTaskResult=0`。
+`LastTaskResult=0`。⏱ **单轮要 1~3 分钟**（大头是克隆 `radar-data`），所以刚触发时看到
+`LastTaskResult=267009`（正在跑）是正常的。`OK … 已是最新`（远端已有相同内容、无需推送）也是成功。
 
 **异常怎么读**：
 
