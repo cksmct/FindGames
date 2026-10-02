@@ -17,9 +17,11 @@
  *   node src/save-roblox-snapshot.mjs --push         # 再提交到 radar-data 分支（CI 会读到）
  *   node src/save-roblox-snapshot.mjs --push --quiet # 定时任务用（stdout 只留一行结论）
  *
- * 定时任务（Windows，每小时第 5 分钟；命令见 README「机房取不到 CF 时：本机当取页器」）：
- *   schtasks /create /tn "RadarBloxSnapshot" /sc hourly /mo 1 ^
- *     /tr "node d:\Source\Skills\findnews\src\save-roblox-snapshot.mjs --push --quiet" /st 00:05
+ * 定时任务：Windows 任务计划 `RadarBloxSnapshot`（每小时 :05，2026-10-02 建好并试跑成功）——
+ *   完整的注册 / 查询 / 删除命令见 README「机房取不到 CF 时：本机当取页器」。
+ *   要点：① 用 node.exe 的**绝对路径**（任务环境不一定有你的 PATH）；
+ *        ② 本脚本是 **cwd 无关**的（路径由 `ROOT`/import.meta.url 推出），任务"起始位置"
+ *           是 %windir%\system32 也没问题 —— 🛑 别改回依赖 `process.cwd()`（第一版踩过）。
  *
  * ── 三条硬约定 ────────────────────────────────────────────────────────────────
  *   ① **抓不到就不覆盖**：HTTP 非 2xx / 解析不出 ≥10 条 → 直接失败退出，绝不写空文件
@@ -34,7 +36,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { loadConfig, dataPath, iso, log } from "./lib/util.mjs";
+import { loadConfig, dataPath, iso, log, ROOT } from "./lib/util.mjs";
 import { fetchPage } from "./lib/web-fetch.mjs";
 import { parseBloxInformer } from "./lib/roblox-upcoming.mjs";
 
@@ -92,7 +94,9 @@ async function main() {
   }
 
   // ── 把文件提交到 radar-data 分支（临时克隆，不碰工作区、不 force）──
-  const repoRoot = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
+  // 🛑 用**脚本自己所在的仓库根目录**（`ROOT` 由 import.meta.url 推出来），不用 process.cwd()：
+  //    定时任务的"起始位置"是 %windir%\system32，用 cwd 会 git rev-parse 失败（实测过的坑）。
+  const repoRoot = ROOT;
   const remote = git(repoRoot, ["remote", "get-url", "origin"]);
   const userName = (() => { try { return git(repoRoot, ["config", "user.name"]) || "radar-snapshot"; } catch { return "radar-snapshot"; } })();
   const userMail = (() => { try { return git(repoRoot, ["config", "user.email"]) || "radar-snapshot@local"; } catch { return "radar-snapshot@local"; } })();

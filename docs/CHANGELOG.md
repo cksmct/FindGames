@@ -978,6 +978,22 @@ items 明显多于 23 条（原来那份 8-13 存档里 41 条有 18 条早已�
 `overrideMaxDays` 会让快照过期 → CI 退回 Wayback（页面会明说"来自 wayback、快照日期 X"）。
 另外它只解决 Roblox 侧的取页；Trends / 雷达那些通道机房是通的，不受影响。
 
+#### 24.3 定时任务已落地 + 两个实测要点（2026-10-02）
+
+Windows 任务计划 `RadarBloxSnapshot`（每小时 :05，`Register-ScheduledTask`，命令见 README）：
+
+```
+Start-ScheduledTask → 50s 时 LastTaskResult=267009（正在跑）→ 再等 45s：0（成功）
+radar-data 收到本机提交：blox-snapshot: 2026-10-02T12:55:19.189Z (61 games, local curl)
+```
+
+两个要点（第一版都踩了）：
+
+| 坑 | 现象 | 修法 |
+|---|---|---|
+| 依赖 `process.cwd()` | 任务的"起始位置"是 `%windir%\system32` → `git rev-parse --show-toplevel` 直接失败 | 改用 `ROOT`（`lib/util.mjs` 由 `import.meta.url` 推出来的仓库根）；`loadConfig`/`dataPath` 本来就是这么做的，只有我这个脚本的 git 调用漏了 |
+| `execFileSync` 用 `stdio: "inherit"` | 返回值是 **null** → 包装器里的 `.trim()` 抛 `Cannot read properties of null` → `git clone` **成功却走了失败分支**（接着 init 又报 remote 已存在） | 一律捕获输出（不再 inherit）；`git -q` 压掉进度，避免 git 往 stderr 写进度被 PowerShell 当成 NativeCommandError 报红 |
+
 ---
 
 ## 相关文档

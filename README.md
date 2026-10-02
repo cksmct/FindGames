@@ -1673,12 +1673,25 @@ node src/save-roblox-snapshot.mjs --push      # = npm run roblox-snapshot:push
 
 之后 CI 走第 ① 档：`source: local-override`，页面显示「本地导入的页面」+ 真实抓取时间，**完全不碰 Cloudflare**。
 
-Windows 定时任务（每小时一次，DOM 的 :05；注意要 **你已登录** 且 git 凭据可用）：
+Windows 定时任务（每小时 :05；**已在 2026-10-02 按下面这版创建并试跑成功**）：
 
 ```powershell
-schtasks /create /tn "RadarBloxSnapshot" /sc hourly /mo 1 ^
-  /tr "node d:\Source\Skills\findnews\src\save-roblox-snapshot.mjs --push --quiet" /st 00:05
+$action  = New-ScheduledTaskAction -Execute 'D:\Program Files\nodejs\node.exe' `
+             -Argument '"D:\Source\Skills\findnews\src\save-roblox-snapshot.mjs" --push --quiet'
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date -Hour 0 -Minute 5 -Second 0) `
+             -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)
+Register-ScheduledTask -TaskName 'RadarBloxSnapshot' -Action $action -Trigger $trigger -Force
+
+# 查状态 / 手动试一次 / 删掉
+Get-ScheduledTaskInfo -TaskName 'RadarBloxSnapshot'      # LastTaskResult：0=成功 · 267009=正在跑
+Start-ScheduledTask   -TaskName 'RadarBloxSnapshot'
+Unregister-ScheduledTask -TaskName 'RadarBloxSnapshot'
 ```
+
+两个实测要点：**① 用 node.exe 的绝对路径**（任务的环境变量不一定有你 shell 里的 PATH）；
+**② 脚本是 cwd 无关的**（所有路径由 `import.meta.url` 推出，`ROOT` 来自 `lib/util.mjs`），
+所以任务"起始位置"是 `%windir%\system32` 也没关系 —— 但**别把脚本改回依赖 `process.cwd()`**（第一版踩过）。
+任务默认"只在用户登录时运行"，所以机器要开机且你已登录；连续 >3 天没跑，快照就会过期并退回 Wayback（页面会明说）。
 
 三条不要改的约定：
 
