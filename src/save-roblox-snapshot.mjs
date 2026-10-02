@@ -31,13 +31,15 @@
  *      git 检出不保留 mtime（`git archive` 会把 mtime 设成检出时刻），
  *      没有这个戳，"7 周前的快照"在 CI 里会显示成"刚刚抓的" —— 那是造假。
  *   ③ **push 只碰 radar-data 分支的一个文件**：在临时目录里做 depth=1 克隆，
- *      不碰你的工作区/索引，也**不 force push**（撞上 CI 正在写就重试下一轮）。
+ *      不碰你的工作区/索引，也**不 force push**。CI 每轮都 force push 这个分支 →
+ *      我们必然偶尔撞车（实测第一次定时运行就撞上了）→ 撞了就**重新克隆最新 tip、重试 3 次**，
+ *      绝不 force 回去（那会丢掉 CI 刚写的数据）。
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { loadConfig, dataPath, iso, log, ROOT } from "./lib/util.mjs";
+import { loadConfig, dataPath, iso, log, sleep, ROOT } from "./lib/util.mjs";
 import { fetchPage } from "./lib/web-fetch.mjs";
 import { parseBloxInformer, readSnapshotStamp } from "./lib/roblox-upcoming.mjs";
 
@@ -81,7 +83,10 @@ function appendLog(line) {
   try {
     const dir = path.join(ROOT, "logs");
     fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(path.join(dir, "roblox-snapshot.log"), iso() + " " + line + "\n", "utf8");
+    // 🛑 必须压成**一行**：git 的报错是多行的（`error: … / hint: …`），
+    //    原样写进去会让"日志最后一行"变成 git 的提示，而不是这一轮的结论（实测踩到）。
+    const flat = String(line).replace(/\s+/g, " ").trim();
+    fs.appendFileSync(path.join(dir, "roblox-snapshot.log"), iso() + " " + flat + "\n", "utf8");
   } catch { /* 写日志失败不影响主流程 */ }
 }
 
@@ -179,38 +184,57 @@ async function main() {
   const remote = git(repoRoot, ["remote", "get-url", "origin"]);
   const userName = (() => { try { return git(repoRoot, ["config", "user.name"]) || "radar-snapshot"; } catch { return "radar-snapshot"; } })();
   const userMail = (() => { try { return git(repoRoot, ["config", "user.email"]) || "radar-snapshot@local"; } catch { return "radar-snapshot@local"; } })();
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "radar-blox-"));
-  try {
-    say("克隆 radar-data（depth=1）→ " + tmp);
-    let cloned = false;
+
+  /**
+   * 🛑 **推送必然会被撞车，所以要重试**（实测第一次定时运行就撞上了）：
+   *   CI 每轮都往 radar-data 做单提交 **force push**，而我们是 fast-forward 补齐 ——
+   *   只要它在我们「克隆 → 推送」的那几秒里推过一次，我们就会被 `! [rejected] (fetch first)` 拒掉。
+   *   撞车不是错误、也不该 force 回去（那会丢 CI 刚写的数据）→ 重新克隆最新 tip、把同一个文件再补上去，重试 3 次。
+   */
+  let sha = "";
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 3 && !sha; attempt++) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "radar-blox-"));
     try {
-      // -q：git 的进度会写 stderr，被调用方的 shell（PowerShell）当成 NativeCommandError 报红；
-      //     报错信息本身照旧保留（-q 只压进度）
-      git(tmp, ["clone", "-q", "--depth=1", "--branch", "radar-data", "--single-branch", remote, "."]);
-      cloned = true;
-      say("克隆成功（radar-data 最新状态）");
+      say("第 " + attempt + " 次尝试：克隆 radar-data（depth=1）→ " + tmp);
+      let cloned = false;
+      try {
+        // -q：git 的进度写 stderr，会被调用方的 shell（PowerShell）当成 NativeCommandError 报红；
+        //     报错信息本身照旧保留（-q 只压进度）
+        git(tmp, ["clone", "-q", "--depth=1", "--branch", "radar-data", "--single-branch", remote, "."]);
+        cloned = true;
+        say("克隆成功（radar-data 最新状态）");
+      } catch (e) {
+        say("radar-data 克隆失败（可能分支还不存在）：" + String(e.message).slice(0, 160));
+      }
+      if (!cloned && !fs.existsSync(path.join(tmp, ".git"))) {
+        git(tmp, ["init", "-q"]);
+        git(tmp, ["remote", "add", "origin", remote]);
+        git(tmp, ["checkout", "-q", "--orphan", "radar-data"]);
+        say("已改用 init --orphan radar-data");
+      }
+      fs.mkdirSync(path.join(tmp, "data"), { recursive: true });
+      fs.copyFileSync(outFile, path.join(tmp, "data", "roblox-upcoming.html"));
+      git(tmp, ["add", "data/roblox-upcoming.html"]);
+      git(tmp, ["-c", "user.name=" + userName, "-c", "user.email=" + userMail, "commit", "-q", "-m", "blox-snapshot: " + at + " (" + games.length + " games, local curl)"]);
+      git(tmp, ["push", "-q", "origin", "HEAD:radar-data"]);
+      sha = git(tmp, ["rev-parse", "--short", "HEAD"]);
     } catch (e) {
-      say("radar-data 克隆失败（可能分支还不存在）：" + String(e.message).slice(0, 160));
+      lastErr = e;
+      const collide = /rejected|fetch first|non-fast-forward/i.test(String(e.message));
+      say("第 " + attempt + " 次失败" + (collide ? "（撞车：radar-data 在这几秒里被 CI 推过）" : "") + "：" + String(e.message).slice(0, 180));
+      // 撞车也算一条痕迹：万一撞得很频繁，日志里能看出来（成功那轮会另写一行 OK）
+      if (collide) appendLog("RETRY 第 " + attempt + " 次撞车（radar-data 被 CI force push 过），重新克隆最新 tip 再试");
+      if (attempt < 3) await sleep(collide ? 8000 : 3000);
+    } finally {
+      try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* 临时目录清不掉不影响结果 */ }
     }
-    if (!cloned && !fs.existsSync(path.join(tmp, ".git"))) {
-      git(tmp, ["init", "-q"]);
-      git(tmp, ["remote", "add", "origin", remote]);
-      git(tmp, ["checkout", "-q", "--orphan", "radar-data"]);
-      say("已改用 init --orphan radar-data");
-    }
-    fs.mkdirSync(path.join(tmp, "data"), { recursive: true });
-    fs.copyFileSync(outFile, path.join(tmp, "data", "roblox-upcoming.html"));
-    git(tmp, ["add", "data/roblox-upcoming.html"]);
-    git(tmp, ["-c", "user.name=" + userName, "-c", "user.email=" + userMail, "commit", "-q", "-m", "blox-snapshot: " + at + " (" + games.length + " games, local curl)"]);
-    say("提交完成，推送 origin radar-data");
-    git(tmp, ["push", "-q", "origin", "HEAD:radar-data"]);
-    const sha = git(tmp, ["rev-parse", "--short", "HEAD"]);
-    say("已推送 " + sha + " → radar-data（不带 force；若是被 CI 抢先 force push，下一轮再试即可）");
-    appendLog("OK " + games.length + " 条 via=" + res.via + " 抓取=" + at + " push=" + sha);
-    console.log("OK " + games.length + " 条 · " + ageNote + " · 已推送 " + sha);
-  } finally {
-    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* 临时目录清不掉不影响结果 */ }
   }
+  if (!sha) throw lastErr || new Error("推送 radar-data 失败（重试 3 次都没成）");
+
+  say("已推送 " + sha + " → radar-data（fast-forward，不 force）");
+  appendLog("OK " + games.length + " 条 via=" + res.via + " 抓取=" + at + " push=" + sha);
+  console.log("OK " + games.length + " 条 · " + ageNote + " · 已推送 " + sha);
 }
 
 main().catch((e) => {

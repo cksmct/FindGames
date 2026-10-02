@@ -1718,6 +1718,7 @@ Get-Content .\logs\roblox-snapshot.log -Tail 5 -Encoding UTF8
 | 现象 | 含义 | 怎么办 |
 |---|---|---|
 | 日志最后一行 `FAIL …` | 抓取或推送失败（原因就写在那一行） | `node src/save-roblox-snapshot.mjs`（不加 --push）看完整报错；CF 拦家宽就是网络问题，等下一轮 |
+| 中间出现 `RETRY … 撞车` | 推送与 CI 的 force push 撞了，已自动重试（**不是故障**） | 无需处理；同一轮随后会有 `OK` 行。撞得很频繁才需要考虑改推送时机 |
 | 日志停在几小时前 + `LastTaskResult=1` | 任务跑了但失败 | 同上 |
 | 日志几小时没动 + `LastTaskResult=0` | 任务**根本没被触发**（机器休眠/未登录最可能） | 唤醒/登录后手动 `Start-ScheduledTask`；必要时把触发改成"无论用户是否登录"（需存密码，不建议） |
 | 日志完全不存在 | 任务一次都没跑成（或跑的是旧版脚本） | 手动 `Start-ScheduledTask` 跑一次 |
