@@ -114,6 +114,79 @@
     if (FRESH.watch) bits.push("潜伏 " + rel(FRESH.watch));
     el.textContent = bits.length ? " · " + bits.join(" · ") : "";
   }
+  // ── 🆕 2026-10-03 自动刷新：从书签打开就够了，页面自己跟上新数据（用户口径）──
+  // 背景：页面是"打开那一刻拉一次"，采集跑完（每小时 :20 起、约 8~13 分钟）不会自己变；
+  //   用户想从书签一直开着看 → 需要页面自己发现"新一轮数据已经落盘"再重载。
+  // 🛑 探针用 `data/.state.json`（**100 字节**）：它的 `lastRun` 由 `collect.mjs` 的第 5 步
+  //   （收尾）写入 → "它变了"= 这一轮所有产物都已经写完了 → 此刻重载一定拿到新数据。
+  //   被否掉的两个方案：① 拿 `games.json`（**5.1MB**）/ `watchlist.json`（366KB）当探针 ——
+  //   每 3 分钟为看一个时间戳去下载+解析整份产物，纯浪费；② 每 N 分钟无脑 reload ——
+  //   会把正在看的列表滚回顶部，还可能反复重载同一份旧数据（用户看不出"为什么用不掉"）。
+  var AUTO = { everyMs: 3 * 60 * 1000, probe: "data/.state.json", key: "lastRun" };
+  var _auto = { base: null, at: null, fails: 0 };
+  function renderAutoFresh() {
+    var el = $("auto-fresh");
+    if (!el) return;
+    if (!_auto.at) { el.textContent = ""; return; }
+    el.textContent = " · 自动刷新已就绪（上次检查 " + rel(new Date(_auto.at).toISOString()) + "）" +
+      (_auto.fails ? " · ⚠ 连续失败 " + _auto.fails + " 次（服务在重启？）" : "");
+  }
+  /**
+   * 探一次"轮次记账文件"。`lastRun` 变了 → 先把原因写进页头，再重载
+   * （别让它"莫名闪一下"：用户要能看出这是自动刷新，不是页面崩了）。
+   * 失败（服务停了/正在重启）**不改基准、不重载** —— 只计数并如实显示。
+   */
+  function pollFresh() {
+    fetchJson(AUTO.probe).then(function (d) {
+      _auto.at = Date.now();
+      _auto.fails = 0;
+      var now = d && d[AUTO.key];
+      if (now && _auto.base && now !== _auto.base) {
+        var el = $("auto-fresh");
+        if (el) el.textContent = " · 发现新一轮数据（" + rel(now) + "）→ 正在刷新…";
+        setTimeout(function () { location.reload(); }, 700);
+        return;
+      }
+      if (now) _auto.base = now;
+      renderAutoFresh();
+    }).catch(function () {
+      _auto.at = Date.now();
+      _auto.fails++;
+      renderAutoFresh();
+    });
+  }
+  function startAutoRefresh() {
+    pollFresh();   // 先记下"当前是哪一轮"，作为对比基准
+    setInterval(pollFresh, AUTO.everyMs);
+    // 后台页签里定时器会被浏览器节流（≥1 分钟）→ 切回来时补一次，避免"回来了还是旧的"
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && _auto.at && Date.now() - _auto.at > 60000) pollFresh();
+    });
+    bindScrollMemory();   // 配套：重载不该把滚动位置弄丢（见下）
+  }
+  /**
+   * 🆕 自动刷新的配套：重载之后回到原来的位置。
+   * 页签/平台本来就在 URL hash 里（`#games/steam` → 天然可恢复），滚动位置不在，这里补上。
+   * 只写 `sessionStorage`（**只对这一个标签页生效**，新开的页签不受影响）；hash 不同则不还原
+   * —— 换了页/平台还硬爬回旧位置会让人找不到北。
+   * 🛑 前 2 秒不写回：那一刻内容还在渲染，`scrollY` 是被截断的假值，写进去就把真实位置覆盖了。
+   */
+  function bindScrollMemory() {
+    var KEY = "radar:view", ready = false, t = null;
+    try {
+      var raw = sessionStorage.getItem(KEY);
+      var v = raw ? JSON.parse(raw) : null;
+      if (v && v.hash === location.hash) setTimeout(function () { window.scrollTo(0, v.y || 0); }, 700);
+    } catch (e) { /* 隐私模式下 sessionStorage 可能直接抛错 —— 不影响主流程 */ }
+    setTimeout(function () { ready = true; }, 2000);
+    window.addEventListener("scroll", function () {
+      if (!ready) return;
+      clearTimeout(t);
+      t = setTimeout(function () {
+        try { sessionStorage.setItem(KEY, JSON.stringify({ hash: location.hash, y: Math.round(window.scrollY) })); } catch (e) {}
+      }, 250);
+    });
+  }
   // 对比基准词：来自 config.json 的 trendsCompare，由 trends.json 透出
   // 所有点出去的 Google Trends 链接都会带上它，形成"该词 vs 基准词"的对比图
   /**
@@ -2344,4 +2417,8 @@
     });
     renderHot();
   }).catch(function () {});
+
+  // ── 收尾：启动自动刷新（探针与原理见本文件上方 AUTO 那段注释）──
+  // 放最后：它只关心"现在是哪一轮"，与上面的取数互不依赖；先让页面把数据渲出来再开始轮询。
+  startAutoRefresh();
 })();
