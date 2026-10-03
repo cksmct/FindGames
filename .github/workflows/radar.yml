@@ -1,32 +1,15 @@
 name: Keyword Radar
 
-# ── 三种触发，都走同一条路：采集 → 存留档 → 发布 ──────────────
-#   schedule（每小时 :23）    → 采集 + 发布
-#   workflow_dispatch（手动） → 采集 + 发布（geos 可指定国家，留空 = 全部）
-#   push 到 main（改动 web/ src/ config.json 等）→ 采集 + 发布
-#
-# 「采集」是 continue-on-error 的尽力而为：即使 Google 限流导致采集失败，
-# 也会用已有留档继续把界面发布出去 —— 不会因为你改前端而卡在采集上。
-#
-# 7 天留档状态保存在专用分支 radar-data（每次单提交 force push 覆盖，仓库体积恒定）。
-# 发布目标由仓库变量 DEPLOY_TARGET 控制（Settings → Secrets and variables → Actions → Variables）：
-#   github-pages      （默认）发布到 GitHub Pages，零额外配置
-#   cloudflare-pages  用 wrangler 直传 Cloudflare Pages（需要 2 个 Secret + 2 个 Variable）
-#   none              只采集并存留档，不发布
+# 🛑 2026-10-03：**本项目已转为本地运行，CI 的两个自动触发已停用**（push / schedule 都删了，
+#    只留手动 `workflow_dispatch`）。原因与后果：
+#      · 仓库已转私有 → Actions 按分钟计费（免费额度 2000 分钟/月），而一轮全量约 8~13 分钟；
+#      · 数据与状态的**唯一事实源已改为本机 `data/`**（由 Windows 任务计划 `RadarCollect` 每小时跑），
+#        再让 CI 自动跑会**各自维护一份状态**（firstSeen / 7 天留档 / 队列）→ 两边分叉；
+#      · 顺带解决"GitHub 丢掉 80% 定时触发、页面显示 6 小时前"的老问题。
+#    🛑 手动跑这一条只当"应急发布"用：它会**从 radar-data 分支恢复状态**（那份可能已经落后于本机），
+#       跑完还会把 CI 那一份写回 radar-data —— 事后本机要重新 seed 一次（见 README「本地运行」）。
+#       想让线上看板看到的其实是**本机**的数据，那应该在本机用 wrangler 直传（`npm run publish:local`）。
 on:
-  push:
-    branches: [main]
-    paths:
-      - "web/**"
-      - "src/**"
-      - "config.json"
-      - "package.json"
-      - ".github/workflows/radar.yml"
-  schedule:
-    # 用 UTC。刻意避开整点：GitHub 官方说「每小时整点」是高负载时段，schedule 会被明显延迟。
-    # 想更新更勤可改成 "23,53 * * * *"（每 30 分钟）——采集是全量 24h 窗口 + 去重 + 峰值合并，
-    # 多跑不会产生重复数据。
-    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       geos:

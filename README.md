@@ -173,6 +173,61 @@ node src/collect.mjs --only-games            # 只跑游戏雷达（沿用上一
 node src/report.mjs --watch --top 40         # 只看命中监控词的
 ```
 
+### 🔧 本地运行（2026-10-03 起的默认形态）
+
+**为什么转本地**：仓库转私有后，CI 每小时跑要按分钟计费（免费额度 2000 分钟/月），而一轮全量约 8~13 分钟；
+GitHub 自己还会丢掉 **~80%** 的定时触发（实测 13 天只跑了 56 次 / 期望 312 次，中位间隔 5.15 小时）；
+最要紧的是 —— 数据与状态的**唯一事实源只能有一个**，CI 和本机同时跑会各自维护一份（firstSeen / 7 天留档 / 队列）然后分叉。
+
+**所以现在的形态**：采集与看板都在本机，`data/`（已 gitignore）是唯一事实源，CI 的自动触发已停用。
+
+| 想做什么 | 命令 |
+|---|---|
+| 打开看板 | 双击 **`start-dashboard.cmd`** → http://127.0.0.1:8787/（关掉那个窗口=停止） |
+| 立刻采一轮（全量） | `npm run collect`，或 `npm run collect:log`（输出同时写 `logs/collect.log`） |
+| 只刷潜伏清单 | `npm run watchlist` |
+| 体检 / 判级复算 | `npm run doctor` · `npm run verdicts` |
+| 导出 CSV | `npm run export` |
+| 想让公网也能看 | `npm run publish:local -- --project <Pages 项目名>` 🛑 **必须配合 Cloudflare Access**，否则等于把看板公开（见下方「把站点藏起来」） |
+
+**计划任务**（已建好）
+
+| 任务 | 触发 | 干什么 | 日志 |
+|---|---|---|---|
+| `RadarCollect` | 每 1 小时（:20） | `node src/run-logged.mjs collect src/collect.mjs`（全量采集，约 8~13 分钟） | `logs/collect.log` |
+
+```powershell
+Get-ScheduledTaskInfo -TaskName 'RadarCollect'    # LastTaskResult：0=成功 · 267009=正在跑 · 1=失败
+Start-ScheduledTask   -TaskName 'RadarCollect'    # 立刻跑一轮
+Disable-ScheduledTask -TaskName 'RadarCollect'    # 临时停
+Unregister-ScheduledTask -TaskName 'RadarCollect' # 彻底删
+Get-Content .\logs\collect.log -Tail 30 -Encoding UTF8
+```
+
+> 🛑 **计划任务不保存 stdout** —— 所以挂到任务里的命令都要套 `src/run-logged.mjs`
+> （它把输出同时写控制台与 `logs/<名字>.log`，并记开始时间/耗时/退出码）。这是两次事故换来的：
+> 2026-10-02「BloxInformer 静默失败」、2026-10-03「撞车写 FAIL」，都是"失败没留下可读痕迹"。
+
+**看板没有做"开机自启"**：`-AtLogOn` 的任务注册在本机被系统权限拒（`0x80070005`，需要管理员），
+所以改成双击 `start-dashboard.cmd`。真要开机自启：把它的快捷方式丢进 `shell:startup`。
+
+**几条注意**
+
+- 机器要**开机 + 你已登录**（任务计划默认如此）；链路断了数据就停在上一轮，`npm run doctor` 会报"不新鲜"。
+- 本机没配 `JUDGE_API_KEY` → LLM 终审自动跳过（其余照跑，只是少那一道）。要开就设这个环境变量。
+- **别再让 CI 自动跑**：`radar.yml` 的 `schedule` 与 `push` 触发都已删除，只留手动 `workflow_dispatch` 当应急发布。
+  🛑 手动跑它会**从 `radar-data`（旧的 CI 状态）恢复并写回** → 与本机状态分叉；那份数据是本机的旧影子，
+  真要用它必须先把本机状态重新 seed（见下）。
+- **Wayback 在本机不可达**（被墙）—— 它只是"直连全挂时的兜底"，本机直连是通的，所以无影响。
+- 本机的采集用的是**住宅 IP**，比机房宽松；但护栏照旧：曲线 `refreshHours: 6`、别把频率提高到每小时以上。
+
+**万一本地 data/ 丢了，怎么从远端恢复一份**（`radar-data` 分支还在，SSH 通道可用）：
+
+```bash
+git fetch --depth=1 origin radar-data
+git archive -o seed.tar FETCH_HEAD data && tar -xf seed.tar   # Windows 用: git archive -o $env:TEMP\seed.tar FETCH_HEAD data; tar -xf $env:TEMP\seed.tar
+```
+
 ### 体检与验收（两个自检命令）
 
 ```bash
@@ -682,13 +737,14 @@ Linux / macOS（crontab）：
 
 ### 部署到 GitHub 自动运行（已内置）
 
-`.github/workflows/radar.yml` 已写好，推上 GitHub 即可。**触发规则分三种，别搞混**：
+`.github/workflows/radar.yml` 已写好，推上 GitHub 即可。**🛑 2026-10-03 起触发规则只剩一种**
+（自动触发已按「本地运行」需要删除，理由见上面「🔧 本地运行」）：
 
 | 事件 | 会采集吗 | 会发布吗 | 说明 |
 |---|---|---|---|
-| **每小时 `:23`**（schedule） | ✅ 全部国家 | ✅ | 主力路径，全自动 |
-| **手动 `Run workflow`** | ✅ 按 `geos` 输入框 | ✅ | **留空 = 全部国家**；填了 `US,GB,JP` 就只跑这三个 |
-| **`push` 到 `main`**（改动 `web/**`、`src/**`、`config.json` 等） | ✅ | ✅ | 改完代码立刻看到效果，数据也一起刷新 |
+| **手动 `Run workflow`** | ✅ 按 `geos` 输入框 | ✅ | **留空 = 全部国家**；填了 `US,GB,JP` 就只跑这三个。只当**应急发布**用：它会从 `radar-data` 恢复并写回 CI 那份状态 → 与本机分叉 |
+| ~~每小时 `:23`（schedule）~~ | — | — | **已删除**：私有仓库按分钟计费；且 GitHub 实测丢 ~80% 触发；两边同时跑会分叉 |
+| ~~`push` 到 `main`~~ | — | — | **已删除**：改代码不该顺带用 CI 的旧状态发布/覆盖本机状态 |
 
 「采集」这一步是 **`continue-on-error` 的尽力而为**：万一 Google 限流导致采集失败，工作流会打警告，然后用**已有留档继续把界面发布出去** —— 不会因为你改了前端却卡在采集上。
 
@@ -1719,7 +1775,11 @@ Cloudflare 拦的是 **TLS / HTTP-2 指纹**（Node 的握手特征明显不是�
 → 差别在 **IP**，不在指纹（能换的指纹都换过了）→ 机房那条路**短期无解**。
 
 **修法：把「本机」变成取页器**（流水线本来就有一条**最高优先级**的通道 `data/roblox-upcoming.html`，
-只是从来没人喂过它）：
+只是从来没人喂过它）。
+
+> 🆕 2026-10-03 起：项目已转**本地运行**，本机 `collect` 直连 BloxInformer 本来就通（`curl:plain`），
+> 所以当时为机房那条路建的定时任务 `RadarBloxSnapshot` **已移除**。这个脚本留着备用：
+> 回 CI 时、或想手动喂一份页面时（`--roblox-html`）都能用。
 
 ```bash
 node src/save-roblox-snapshot.mjs --push      # = npm run roblox-snapshot:push

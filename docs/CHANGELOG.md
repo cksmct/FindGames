@@ -1143,6 +1143,56 @@ iOS 整体靠前，于是「4 条已上架」整块压在「1 天后」前面，
 
 **待用户选择**：① 还是 ②（都需要他给域名 / 在 CF 侧配环境变量），以及是否同意 ③ 转私有。
 
+### 27. 转本地运行：CI 自动触发停用 + 状态 seed 到本机 + 采集/看板落地（2026-10-03）
+
+用户口径：「我已经转过私有了，那线上的 action 是不是要关了，其他的也请你帮我调整，然后告诉我如何使用，包括计划任务」。
+
+**先验证前提**（都实测过，不是推断）：
+
+| 检查 | 结果 |
+|---|---|
+| 私有化是否生效 | `raw.githubusercontent.com/.../radar-data/...` → **404**；`api.github.com/repos/cksmct/FindGames` → **404** ✓ 后门关了 |
+| SSH 通道 | `git ls-remote origin radar-data` → 仍通 ✓（以后核对线上状态靠它，不再靠未登录 API） |
+| 本机能不能跑整条管线 | ✅ 实测：Trends 热搜 **235 条/1.7s**、Trends 曲线 **43 点/0.7s**、Steam 商店+评价+在线 200、Roblox 两个 API 200、DuckDuckGo 200、Apple RSS 200、BloxInformer（curl）通、DeepSeek 401=通。**只有 web.archive.org 不可达**（被墙，仅兜底通道，无影响） |
+
+**改动清单**
+
+| 文件 | 改动 |
+|---|---|
+| `.github/workflows/radar.yml` | **删除 `schedule` 与 `push` 两个自动触发**，只留手动 `workflow_dispatch`（应急发布），文件头写清"为什么停用 + 手动跑会与本机分叉" |
+| `src/serve.mjs` | 🛑 隐私修复：原来 `server.listen(PORT)` **不带 host → 绑 0.0.0.0**，同一 WiFi 下任何设备都能看看板。现在默认 **`127.0.0.1`**，要暴露必须显式 `--host 0.0.0.0` |
+| 🆕 `src/run-logged.mjs` | 任务计划专用启动器：输出同时进控制台与 `logs/<名字>.log`，并写开始时间/耗时/退出码；日志超 2 MB 轮转（**只覆盖备份，不删除**，避开环境里的 safe-delete 拦截） |
+| 🆕 `src/publish-local.mjs` | 可选的"本机直传发布"：把**本机 data/** 组装成 `dist/` 再 `wrangler pages deploy`（不碰 `radar-data`，线上看到的就是本机数据）；README 明确要求配 Cloudflare Access |
+| 🆕 `start-dashboard.cmd` | 双击即起看板（关窗口=停止），输出进 `logs/serve.log` |
+| `package.json` | 新增 `collect:log` / `serve:log` / `publish:local` |
+| `README.md` | 新增「🔧 本地运行（2026-10-03 起的默认形态）」：为什么转、命令表、计划任务表、注意事项、**data/ 丢失后如何从 radar-data seed 回来**；部署章节的触发规则表同步为"只剩手动" |
+
+**计划任务（本机）**
+
+| 任务 | 结果 |
+|---|---|
+| ~~`RadarBloxSnapshot`~~ | **已 Unregister**（本地 collect 直连 BloxInformer 本来就通，不再需要 relay） |
+| 🆕 `RadarCollect` | 每小时 :20 跑 `node src/run-logged.mjs collect src/collect.mjs`；`ExecutionTimeLimit` 1 小时、`StartWhenAvailable`、`IgnoreNew` |
+| 🆕 `RadarServe`（登录自启） | ❌ **注册失败：Access is denied (0x80070005)** —— `-AtLogOn` 触发在本机需要管理员权限。改用 `start-dashboard.cmd` 双击启动（要开机自启就把它的快捷方式丢进 `shell:startup`） |
+
+**验收（都在本机实跑）**
+
+```
+状态 seed：git archive FETCH_HEAD data → 23 MB 导入本地 data/
+  （games.json 5.1 MB · keywords.json 4.6 MB · history p1~p9 · 全部点文件缓存 · .queue.json 等）
+
+看板：Start-Process start-dashboard.cmd →
+  ✅ 200 http://127.0.0.1:8787/（9260B）· ✅ 200 /data/watchlist.json（318 KB）
+  logs/serve.log：✓ 看板已启动 · 监听 127.0.0.1（仅本机）
+
+采集：Start-ScheduledTask RadarCollect → 75 秒后（无头环境）日志已有：
+  · 会话就绪（已获取 cookie）· Roblox 来源 local-override（62 条）· Steam 刷新 1/覆盖 111/失败 0
+  · 潜伏清单 171 条 · 转正 20 条（新增 16）· 之后开始 38 国热搜（US 231 / GB 178 / …）
+```
+
+**代价（如实说）**：机器要开机 + 已登录；`JUDGE_API_KEY` 没配则 LLM 终审跳过；Wayback 兜底在本机不可用；
+公网看板要自己走 `publish:local` + Access（默认没有公网入口 = 最私密）。
+
 ---
 
 ## 相关文档

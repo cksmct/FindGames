@@ -10,6 +10,9 @@
   "scripts": {
     "collect": "node src/collect.mjs",
     "collect:quick": "node src/collect.mjs --geos US,GB,JP,KR,TW --no-games",
+    "collect:log": "node src/run-logged.mjs collect src/collect.mjs",
+    "serve:log": "node src/run-logged.mjs serve src/serve.mjs",
+    "publish:local": "node src/publish-local.mjs",
     "radar": "node src/collect.mjs --only-games",
     "watchlist": "node src/collect.mjs --only-watchlist",
     "roblox-snapshot": "node src/save-roblox-snapshot.mjs",
