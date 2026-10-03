@@ -796,55 +796,40 @@ export async function buildWatchlist(cfg, session) {
     }
   }
 
-  // ── 排序：**按"距离现在多少天"升序，同距离内两个方向交错**（唯一事实源）。
+  // ── 排序（唯一事实源，别在前端再写一份）：**未发售一整块在前，已发售（已上架/已可玩）一整块在后，
+  //    两块内部各自按"离现在多近"升序**。
   //
-  // 🛑 2026-09-21 用户反馈后改的：旧版按"窗口"分组（build 优先），结果 Roblox 的
-  //    「未定档 / TBA」条目全部挤在清单最前面，看不出哪个游戏最近发售 = 没有信息量。
+  // 🆕 2026-10-03 用户口径（原话）：「未发售 》 发售；未发售中离得越近发售的越优先；
+  //    已发售的也是越近发售的越优先」→ 也就是**分块，不交错**。
+  //      第 1 块 未发售：还有 N 天发售（含 iOS 预购）→ N 升序（最近要发生的最前）
+  //      第 2 块 已发售：已经能买/能玩（iOS 已上架、Roblox 已可玩）→ 距发售/上架最近的天数升序
+  //      未定档：各自沉到本块最后（前端默认还会把未定档折叠掉）
+  //    块内次级键：Steam 愿望单序位 · Roblox 在线人数 · iOS 榜单名次。
   //
-  // 🆕 2026-09-24：iOS 的"刚上架"条目用 `daysSince` 当同一个主键 ——
-  //    语义上「3 天前上架」和「3 天后发售」都是"3 天的事"，都是现在该动手的信号。
+  // 🛑 演进史（别再走回头路）：
+  //   2026-09-21：旧版按"窗口"分组（build 优先）→ Roblox 未定档全挤最前，看不出谁最近发售 → 改成按天数。
+  //   2026-09-24：iOS"刚上架"与 Steam"还有几天"共用主键 |天数|（"3 天前上架"和"3 天后发售"都是"3 天的事"）。
+  //   2026-10-03 上半场：误解成"要交错"，做成"同距离内两方向逐条交替"→ 实测数据扎堆
+  //     （1 天区 25 条、2 天区 37 条）→ 前 25 行全是「1 天」，看起来像排坏了；
+  //     用户澄清后改成现在这个**分块**口径（已发售那一整块排到所有未发售之后）。
+  //   每条都写清：`distanceOf` 的正负语义 → 未发售正数、已发售（iOS）用 daysSince 正数。
   //
-  // 🆕 2026-10-03（用户反馈："我想要是 发售1天、上架1天、发售2天、上架2天这么排"）：
-  //    旧实现只把两个方向**凑到同一个距离桶**里，但桶内次级键是 `rank`
-  //    （iOS 是榜单名次 2~5，Steam 是愿望单序位 60+）→ 结果 4 条「已上架 1 天」整块排在
-  //    「1 天后」前面，交错意图完全失效（实测截图：#1~#4 全 iOS，#5~#9 全 Steam）。
-  //    现在：① 主键 = **|距离|**（发售用 releaseInDays、已上架用 daysSince，未定档沉底）；
-  //          ② 同一个距离内把两个方向**逐条交错**（发售优先，再上架，再发售…）。
-  //    ⚠️ 这个顺序同时决定 maxItems 截断时保留谁 —— 有日期的必须先被保住。
+  // ⚠️ 这个顺序同时决定 maxItems 截断时保留谁 —— 有日期的必须先被保住。
+  const isReleased = (x) => (x.source === "appstore" && x.daysSince != null) || x.live === true;
   const distanceOf = (x) => {
     if (x.source === "appstore" && x.daysSince != null) return x.daysSince;   // 已上架：正数 = 几天前上架
     if (x.releaseInDays != null) return x.releaseInDays;                      // 未发售：正数 = 还有几天
     return null;                                                              // 未定档
   };
-  const isListed = (x) => x.source === "appstore" && x.daysSince != null;     // 「已上架」那一支
   const distKey = (x) => { const d = distanceOf(x); return d == null ? Infinity : Math.abs(d); };
-  // 桶内次级键：**同方向内部**才有意义（跨方向由交错处理，不再按来源分层）
-  const withinTie = (a, b) => {
-    if (isListed(a) && isListed(b)) return (a.rank || 1e9) - (b.rank || 1e9);                    // iOS 榜单名次
-    if (a.source === "steam" && b.source === "steam") return (a.rank || 1e9) - (b.rank || 1e9);  // 愿望单序位
-    if (a.source === "roblox" && b.source === "roblox") return (b.players || 0) - (a.players || 0);
-    if (a.source === b.source) return (a.rank || 1e9) - (b.rank || 1e9);
-    return 0;
+  const blockKey = (x) => (isReleased(x) ? 1 : 0);                            // 0 = 未发售（优先）
+  const tiebreak = (a, b) => {
+    if (a.source === "roblox" && b.source === "roblox") return (b.players || 0) - (a.players || 0);   // 在线人数
+    const ra = a.rank == null ? 1e9 : a.rank;
+    const rb = b.rank == null ? 1e9 : b.rank;
+    return ra - rb;   // Steam 愿望单序位 / iOS 榜单名次（同一来源内可比）
   };
-  items.sort((a, b) => distKey(a) - distKey(b) || withinTie(a, b));
-  // ② 同距离内交错输出（发售在前、上架在后，逐条交替；数量不等时把多出的接在后面）
-  {
-    const buckets = new Map();
-    for (const x of items) {
-      const k = distKey(x);
-      if (!buckets.has(k)) buckets.set(k, { up: [], li: [] });
-      buckets.get(k)[isListed(x) ? "li" : "up"].push(x);
-    }
-    const woven = [];
-    for (const k of Array.from(buckets.keys()).sort((a, b) => a - b)) {
-      const { up, li } = buckets.get(k);
-      for (let i = 0; i < Math.max(up.length, li.length); i++) {
-        if (i < up.length) woven.push(up[i]);
-        if (i < li.length) woven.push(li[i]);
-      }
-    }
-    items.splice(0, items.length, ...woven);
-  }
+  items.sort((a, b) => blockKey(a) - blockKey(b) || distKey(a) - distKey(b) || tiebreak(a, b));
 
   // ── 🆕 2026-09-30：「vs 基准词」共测（未发售条目优先，且**先于雷达**）──
   // 为什么放在**截断之前**：此刻 items 里含该页面拉到的**全部**未发售条目（Steam 最多 100 条），
