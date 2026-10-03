@@ -1220,6 +1220,31 @@ iOS 整体靠前，于是「4 条已上架」整块压在「1 天后」前面，
 **遗留取舍（如实记）**：静默 = 没有窗口可关，所以必须记住 `stop-dashboard.cmd`；
 排错时若想看见实时输出，把任务动作临时改回 `node.exe …run-logged.mjs`，或直接双击 `start-dashboard.cmd`。
 
+### 29. 看板改回「有窗口」：可管理优先（修订 §28 · 2026-10-03）
+
+**用户口径**：「那我不考虑静默了，还是有一个窗口吧，方便我管理。这个每次开机会自动开启是吗？如果不小心关了，我如果想手动开启在哪里开，可以建个快捷方式吗」
+→ §28 的**看板**部分（隐藏自启）当天被推翻；**采集任务的零窗口保持不变**（每小时弹一个窗口没人受得了）。
+
+| 改动 | 内容 |
+|---|---|
+| 启动文件夹 | `radar-dashboard.vbs`（隐藏）→ **`游戏雷达看板.lnk`**（指向 `start-dashboard.cmd`，窗口样式=正常）→ 登录后出现一个可管理的窗口 |
+| 🆕 桌面快捷方式 | `游戏雷达看板.lnk` → `start-dashboard.cmd --open`（起服务 + 4 秒后自动打开浏览器） |
+| `start-dashboard.cmd` | ① `title` 写死「Keyword Radar 看板 —— 关掉这个窗口 = 停止服务」（任务栏/Alt+Tab 一眼认出）；② **幂等**：`node -e fetch` 探一下 8787，已在跑就只开浏览器、不起第二个实例（不再看到 `EADDRINUSE` 那个报错）；③ 新增 `--open` |
+| 🆕 `tools/open-url-later.vbs` | `--open` 的延时开浏览器**必须走 wscript**。第一版用 `start /b powershell -WindowStyle Hidden` —— 它是控制台程序、会附着到调用者的控制台，`-WindowStyle Hidden` 有可能把**这个服务器窗口**一起隐藏（= 服务活着但窗口没了）。wscript 没有控制台，`WScript.Sleep` + `sh.Run(url)` 不碰调用者窗口 |
+
+**一条方法论教训（这次差点误判）**：起初用 `Get-Process cmd | MainWindowHandle` 判"有没有窗口"，新窗口句柄是 0 → 差点得出"窗口没出现"的错误结论。真相：这台机器的控制台由 **Windows Terminal** 托管，窗口属于 `WindowsTerminal` 进程。正确查法是**枚举所有带 `MainWindowTitle` 的进程** —— 那里能看到 `WindowsTerminal │ Keyword Radar 看板 —— 关掉这个窗口 = 停止服务`。
+→ **判「有没有窗口」就看窗口本身，别拿某个进程的句柄当代理**（代理指标和被测对象不是一回事时，得出的结论会是反的）。
+
+**验收（实跑）**
+
+```
+① 检测分支：看板在跑 → exit 0；空端口 8799 → exit 1
+② vbs 可解析：open-url-later / run-hidden 无参 → 打印用法 + exit 2
+③ 可见窗口：WindowsTerminal │ Keyword Radar 看板 —— 关掉这个窗口 = 停止服务
+④ 启动文件夹：游戏雷达看板.lnk → start-dashboard.cmd（窗口样式 1）
+   桌面      ：游戏雷达看板.lnk → start-dashboard.cmd --open
+```
+
 ---
 
 ## 相关文档

@@ -214,18 +214,26 @@ Get-Content .\logs\collect.log -Tail 30 -Encoding UTF8
 > （它把输出同时写控制台与 `logs/<名字>.log`，并记开始时间/耗时/退出码）。这是两次事故换来的：
 > 2026-10-02「BloxInformer 静默失败」、2026-10-03「撞车写 FAIL」，都是"失败没留下可读痕迹"。
 
-**看板怎么开 / 怎么关**（🆕 2026-10-03）
+**看板怎么开 / 怎么关**（🆕 2026-10-03 · 有窗口版）
 
-| 方式 | 做什么 | 有窗口吗 |
+| 方式 | 做什么 | 窗口 |
 |---|---|---|
-| **自动（已配好）** | 登录后自动起：启动文件夹里放了 `radar-dashboard.vbs`（`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\`） | ❌ 无窗口 |
-| 手动（看得见输出） | 双击 `start-dashboard.cmd` | ✅ 有窗口，关窗口=停止 |
-| 手动（静默） | `wscript.exe tools\run-hidden.vbs "<node.exe 路径>" serve src\serve.mjs` | ❌ 无窗口 |
-| **停止** | 双击 **`stop-dashboard.cmd`**（按"命令行含 `serve.mjs`"精确匹配，不会误杀采集任务） | — |
+| **自动（已配好）** | 登录后自动起：启动文件夹 `游戏雷达看板.lnk` → `start-dashboard.cmd`（`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\`） | ✅ 有窗口 |
+| **手动** | 双击**桌面**上的 `游戏雷达看板.lnk`（= `start-dashboard.cmd --open`：起服务 + 自动打开浏览器） | ✅ 有窗口 |
+| 手动（在仓库里） | 双击 `start-dashboard.cmd`（不带 `--open` 就不自动开浏览器） | ✅ 有窗口 |
+| 静默（可选） | `wscript.exe tools\run-hidden.vbs "<node.exe 路径>" serve src\serve.mjs` | ❌ 无窗口 |
+| **停止** | **关掉那个窗口**（Ctrl+C 也行）；窗口找不到了再双击 `stop-dashboard.cmd` | — |
 
+> **窗口标题就是识别标志**：`Keyword Radar 看板 —— 关掉这个窗口 = 停止服务`
+> （任务栏 / Alt+Tab 里按这个找，关掉它 = 停服务）。这台机器控制台由 **Windows Terminal** 托管，
+> 所以窗口属于 `WindowsTerminal` 进程而不是 `cmd.exe` —— 用 `MainWindowHandle` 查会误判成"没窗口"。
+>
+> **幂等**：已经在跑时再双击快捷方式，**不会**起第二个实例（也就不会看到 `EADDRINUSE` 报错），只会把浏览器打开
+> —— 双击桌面快捷方式永远是"打开我的看板"这一个动作。
+>
 > 为什么自启没走计划任务：`-AtLogOn` 触发的任务注册在这台机器上被系统拒（`0x80070005`，需要管理员），
-> 所以改用**启动文件夹**（普通用户权限即可）。取消自启：把那个 `radar-dashboard.vbs` 删掉即可。
-> 🛑 看板现在**没有窗口** → 别指望"关窗口"；要停就用 `stop-dashboard.cmd`（或任务管理器结束 node.exe）。
+> 所以改用**启动文件夹**（普通用户权限即可）。取消自启：删掉启动文件夹里那个 `.lnk` 即可。
+> 桌面快捷方式想改成"不自动开浏览器"：右键 → 属性 → 目标里删掉 ` --open`。
 
 **几条注意**
 
