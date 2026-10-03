@@ -1,0 +1,3142 @@
+{
+  "parserVersion": 5,
+  "fetchedAt": "2026-10-03T06:34:23.034Z",
+  "snapshotAt": "2026-10-03T05:05:01.588Z",
+  "source": "local-override",
+  "raw": [
+    {
+      "id": 32918,
+      "name": "Anime Legacy Simulator",
+      "developer": "StarX Inc",
+      "description": "Anime Legacy Simulator is an auto-clicker game on Roblox where players complete quests, collect iconic, anime-inspired companions to boost their stats, and unlock unique mounts to traverse the world. With…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/10/anime-legacy-simulator-release-hub-logo-image2-96x96.jpg",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/10/anime-legacy-simulator-release-hub-feature-image-920x280.png",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/10/anime-legacy-simulator-release-hub-gameplay-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-legacy-simulator/",
+      "releaseTimestamp": 1790964000000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "",
+        "discord": "https://discord.com/invite/bBgeTW9jT5",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@StarxOFC"
+      },
+      "popularity": 26,
+      "featured": false
+    },
+    {
+      "id": 32909,
+      "name": "Anime Galaxies",
+      "developer": "",
+      "description": "Anime Galaxies is an upcoming anime TD game, previously known as Anime Champions. Collect units, unlock traits, and defeat powerful raids.",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/10/Anime-Galaxies-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/10/Anime-Galaxies-Featured-Image.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/10/Anime-Galaxies-Featured-Image.webp",
+      "robloxLink": "0",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-galaxies/",
+      "releaseTimestamp": 1791604800000,
+      "releaseDateLabel": "6d 23h 32m 05s",
+      "countdownTier": "soon",
+      "colorClass": "text-orange-400",
+      "isCountdown": true,
+      "statuses": [
+        {
+          "label": "Releasing Soon",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime",
+        "Tower Defense"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/16872488/Champions-TD#!/about",
+        "discord": "https://discord.com/invite/kB28c3NmtZ",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@MoonWorldGames"
+      },
+      "popularity": 4,
+      "featured": true
+    },
+    {
+      "id": 32792,
+      "name": "Anime Zero",
+      "developer": "",
+      "description": "Anime Zero is an upcoming anime RPG game on Roblox game inspired by hack n slash titles such as Zenless Zone Zero and Hunty Zombie on Roblox. If you want…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Zero-Wiki-Logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Zero.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Zero.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-zero/",
+      "releaseTimestamp": 1790818200000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        },
+        {
+          "label": "Temporarily Closed",
+          "color": "#dd3333"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/861404864/LY#!/about",
+        "discord": "https://discord.com/invite/fphxqQSxA",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@heiyunthegoat"
+      },
+      "popularity": 20,
+      "featured": true
+    },
+    {
+      "id": 32719,
+      "name": "Clover Time",
+      "developer": "AnimeCore Studio",
+      "description": "Clover Time is an action-packed Roblox RPG inspired by Black Clover, in which players strive to become the most powerful mage in Clover Kingdom. In this magical adventure, you can…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/clover-time-wiki-feature-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/clover-time-release-hub-image-768x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/clover-time-wiki-feature-image1.webp",
+      "robloxLink": "https://www.roblox.com/games/93934100402512/Clover-Time",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/clover-time/",
+      "releaseTimestamp": 1790888400000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        },
+        {
+          "label": "Early Access",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/175661976/AnimeCore-Studio#!/about",
+        "discord": "https://discord.com/invite/ZEySAMjRQs",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 0,
+      "featured": false
+    },
+    {
+      "id": 32671,
+      "name": "Anime Levels",
+      "developer": "Senpai Union",
+      "description": "Anime Levels is an incremental simulator experience, where you explore different worlds, fight iconic anime characters and finish quests to progress furthe while using various anime characters as pets that…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Levels-Wiki-Icon-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Levels-Feature-920x280.jpg",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-levels/",
+      "releaseTimestamp": 1790874000000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        },
+        {
+          "label": "Early Access",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "incremental",
+        "simulator"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/452957338/Senpai-Union#!/about",
+        "discord": "https://discord.com/invite/v6GExBnH6",
+        "tiktok": "https://www.tiktok.com/@animelevels",
+        "youtube": ""
+      },
+      "popularity": 20,
+      "featured": true
+    },
+    {
+      "id": 32602,
+      "name": "Anime Mysterious",
+      "developer": "Anime Mysterious",
+      "description": "Anime Mysterious is a wave defense title where you can collect special anime units, complete difficult challenges, and more (not really). Climb the leaderboard and show off your collection of…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/AM-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Mysterious-Wiki-Featured-Image.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Mysterious-Wiki-Featured-Image.webp",
+      "robloxLink": "https://www.roblox.com/games/117949143041402/Anime-Mysterious",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-mysterious/",
+      "releaseTimestamp": 1790740800000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        },
+        {
+          "label": "Wave Defense",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/388331120/Anime-Mysterious#!/about",
+        "discord": "https://discord.com/invite/xprc5RvSxq",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@AnimeMysterious-y8b"
+      },
+      "popularity": 0,
+      "featured": false
+    },
+    {
+      "id": 32323,
+      "name": "Anime Revengers",
+      "developer": "ASION",
+      "description": "Anime Revengers is an upcoming incremental clicker simulator developed by Asion, scheduled for release on September 26, 2026. Players travel across different planets, clicking and fighting to defeat iconic anime…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/anime-revengers-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/anime-revengers-wiki-image-920x280.png",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/anime-revengers-feature-image.webp",
+      "robloxLink": "https://www.roblox.com/games/96834383627660/Anime-Revengers",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-revengers/",
+      "releaseTimestamp": 1790395200000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        },
+        {
+          "label": "Temporarily Closed",
+          "color": "#dd3333"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "incremental",
+        "simulator"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/971108452/ASION-Revengers#!/about",
+        "discord": "https://discord.com/invite/qVYRVu4xA",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 15,
+      "featured": true
+    },
+    {
+      "id": 32310,
+      "name": "Blox Lock",
+      "developer": "RukumiStudio",
+      "description": "Join Blox Lock, a soccer experience inspired by the famous anime/manga series Blue Lock! Compete in intense 5v5 soccer matches, where egos and skills clash. There might be multiple winners…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/Blox-Lock-Icon-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Blox-Lock-Feature-767x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/106389099633405/Blox-Lock#!/about",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/bloxlock/",
+      "releaseTimestamp": 1789833600000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Sports"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/14241471/RukumiStudio#!/about",
+        "discord": "https://discord.gg/ztJvm3Mzz2",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@bloxlockofficial"
+      },
+      "popularity": 10,
+      "featured": false
+    },
+    {
+      "id": 32306,
+      "name": "Quickdraw",
+      "developer": "QUICKDRAW!",
+      "description": "Quickdraw is a Western FPS/TPS title on Roblox. It has a big focus on skill expression with both your aim and movement. Slide, wall bounce cancel, and even rocket jump…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/efd9321cb3a3ed5c0b84fe3acab43e12tplv-tiktokx-cropcenter_1080_1080-96x96.jpg",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Quickdraw-900x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/Quickdraw.webp",
+      "robloxLink": "https://www.roblox.com/games/102836264032435/QUICKDRAW",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/quickdraw/",
+      "releaseTimestamp": 1790056800000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "FPS",
+        "Western"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "",
+        "discord": "https://discord.com/invite/sa6ehmKAD",
+        "tiktok": "https://www.tiktok.com/@quickdrawroblox",
+        "youtube": ""
+      },
+      "popularity": 5,
+      "featured": true
+    },
+    {
+      "id": 32260,
+      "name": "Bizarre",
+      "developer": "",
+      "description": "Bizarre is an upcoming PvP-focused game inspired by JoJo's Bizarre Adventure. This game offers a unique take on the Stand mechanic found in other JoJo's-inspired Roblox games, letting you fully…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/bizarre-logo-wiki-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/bizarre-featured-image-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/135621866300031/Bizarre",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/bizarre/",
+      "releaseTimestamp": 1790359200000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        },
+        {
+          "label": "Alpha",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "pvp"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/16856818/Bizarre-Dudez#!/about",
+        "discord": "https://discord.gg/VmMCp5H5C",
+        "tiktok": "https://www.tiktok.com/@bizarre.indev?_r=1",
+        "youtube": "https://www.youtube.com/@bizarreroblox"
+      },
+      "popularity": 20,
+      "featured": false
+    },
+    {
+      "id": 32267,
+      "name": "Shadows of Conflict",
+      "developer": "Direct Studios",
+      "description": "Shadows of Conflict is a WW2 Roblox War simulator. You will start with a random country and try to siege every neighboring one, until you've conquered the World. Deploy troops,…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Shadows-of-Conflict-Featured-Image-900x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/Shadows-of-Conflict-Featured-Image.webp",
+      "robloxLink": "https://www.roblox.com/games/95765483763940/Shadows-of-Conflict",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/shadows-of-conflict/",
+      "releaseTimestamp": 1789754400000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        },
+        {
+          "label": "Beta",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Strategy"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "",
+        "discord": "https://discord.com/invite/a6gPe57ZH",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 5,
+      "featured": true
+    },
+    {
+      "id": 32264,
+      "name": "Anime Finals",
+      "developer": "",
+      "description": "Anime Finals is a Roblox FPS title that combines precise gunplay and special abilities inspired by anime titles. With destructible terrain and a wide variety of weapons, there is a…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Finals-Logo-96x96.png",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Finals-Roblox-Upcoming-Featured-Image-900x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Finals-Roblox-Upcoming-Featured-Image.webp",
+      "robloxLink": "https://www.roblox.com/games/123873483242204/Anime-Finals",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-finals/",
+      "releaseTimestamp": 1789819200000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "FPS"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/1053686520/MOVI-Games",
+        "discord": "https://discord.gg/4ztdSZB8J",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 12,
+      "featured": true
+    },
+    {
+      "id": 32121,
+      "name": "Clover RPG",
+      "developer": "Thousandfold",
+      "description": "Clover RPG is an upcoming Roblox action RPG developed by Thousandfold and inspired by the Black Clover series, set to release in October 2026 following an Early Access event from…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/clover-rpg-wiki-feature-icon-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/clover-rpg-wiki-feature-icon.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/clover-origin-release-hub-video.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/clover-rpg/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "October 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Staff Pick",
+          "color": "#8224e3"
+        }
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/7523287/Thousandfold#!/about",
+        "discord": "https://discord.gg/cloverrpg",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@rblxhundredplan"
+      },
+      "popularity": 0,
+      "featured": false
+    },
+    {
+      "id": 32007,
+      "name": "Pets Universe",
+      "developer": "Kashi & Lipto",
+      "description": "Pets Universe is a simulator game on Roblox where you collect many unique Pets, purchase upgrades, hatch eggs, and explore different planets and the world of Pets Universe. The game…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/pes-universe-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/pet-universe-featured-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/74629631798007/Pets-Universe",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/pets-universe/",
+      "releaseTimestamp": 1789236000000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "simulator"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/35939768/Lip-Builds",
+        "discord": "https://discord.com/invite/ghyytf2Kad",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@liptonus/videos"
+      },
+      "popularity": 10,
+      "featured": false
+    },
+    {
+      "id": 31862,
+      "name": "1981: The Game",
+      "developer": "https://www.roblox.com/communities/15412482/Arachna-Studios#!/about",
+      "description": "1981: The Game is an asymmetrical roblox horror experience inspired by Friday the 13th horror movies and Friday the 13th: The Game. Players get in the lobby and are separated…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/1981-group-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/1981-the-game-feature-image-920x280.jpg",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/10265440494/Title-Unavailable",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/1981-the-game/",
+      "releaseTimestamp": 1788652800000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        },
+        {
+          "label": "Stress Test",
+          "color": "#8224e3"
+        },
+        {
+          "label": "Pre-Alpha",
+          "color": "#dd3333"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Horror"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/15412482/Arachna-Studios#!/about",
+        "discord": "https://discord.gg/D4uf7H4Ts",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@yerboinate"
+      },
+      "popularity": 60,
+      "featured": true
+    },
+    {
+      "id": 31821,
+      "name": "Basketball: Rivals",
+      "developer": "Kiwami Interactive",
+      "description": "Step onto the court with Basketball: Rivals, a high-energy basketball roblox experience inspired by Kuroko no Basket anime/manga series! Unlock different modes, styles and talent cards based on the moves…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/kiwami-interactive-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/basketball-rivals-920x280.png",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/112739729422000/Title-Unavailable",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/basketball-rivals/",
+      "releaseTimestamp": 1788580800000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Sports"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/36014120/Basketball-Rivals#!/about",
+        "discord": "https://discord.gg/9WVTm2RWK",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 50,
+      "featured": true
+    },
+    {
+      "id": 31768,
+      "name": "Prime Heroes",
+      "developer": "Super Gaming Studios",
+      "description": "Prime Heroes is an upcoming action-packed hero shooter Roblox game set in the vast Prime universe. You will play as one of the many unique playable heroes, each having 5…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/prime-heroes-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/prime-heroes-featured-image-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/prime-heroes/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "October 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#dd3333"
+        }
+      ],
+      "genres": [
+        "Open World Action",
+        "Shooter"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/867256245/Prime-Heroes-Community#!/about",
+        "discord": "",
+        "tiktok": "https://www.tiktok.com/@primeheroesgame",
+        "youtube": "https://www.youtube.com/@PrimeHeroesGame"
+      },
+      "popularity": 10,
+      "featured": false
+    },
+    {
+      "id": 31764,
+      "name": "Starforged",
+      "developer": "Making Fun",
+      "description": "Starforged is an upcoming top-down monster-hunting Roblox game set in a vast sci-fi world. This game features fast-paced gameplay built around skill expression and high-stakes mission extractions. You can play…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/starforged-featured-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/starforged-featured-image-800x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/140101811088081/Starforged",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/starforged/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "October 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        },
+        {
+          "label": "Early Access",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#dd3333"
+        }
+      ],
+      "genres": [
+        "Action",
+        "RPG",
+        "top-down"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/242233591/Starforged-by-Making-Fun#!/about",
+        "discord": "https://discord.gg/octane",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 15,
+      "featured": false
+    },
+    {
+      "id": 31760,
+      "name": "Octane",
+      "developer": "Ignition Switch",
+      "description": "Octane is an upcoming action-packed racing game on Roblox inspired by other popular racing titles like NASCAR and Forza Racing. In Octane, you will get to experience a massive open…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/octane-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/octane-featured-image-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/128528939668247/Octane-Early-Access-Demo",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/octane/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "October 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#dd3333"
+        }
+      ],
+      "genres": [
+        "Open World Action",
+        "Racing"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/16098518/Ignition-Switch#!/about",
+        "discord": "https://discord.gg/octane",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 20,
+      "featured": false
+    },
+    {
+      "id": 31727,
+      "name": "Caramel",
+      "developer": "Elbside Game Studios",
+      "description": "Caramel is a cozy exploration game on Roblox developed by Elbside Game Studios. This game takes inspiration from popular cozy games like Stardew Valley and Animal Crossing; it will be…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/caramel-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/caramel-featured-image-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/caramel/",
+      "releaseTimestamp": 1791518400000,
+      "releaseDateLabel": "5d 23h 32m 05s",
+      "countdownTier": "soon",
+      "colorClass": "text-orange-400",
+      "isCountdown": true,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#dd3333"
+        }
+      ],
+      "genres": [
+        "cozy",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/34260095/Play-Caramel#!/about",
+        "discord": "https://discord.gg/GUSsKAaxT",
+        "tiktok": "https://www.tiktok.com/@elbsidestudios",
+        "youtube": "https://www.youtube.com/@playcaramel"
+      },
+      "popularity": 20,
+      "featured": false
+    },
+    {
+      "id": 31714,
+      "name": "Fossil Force",
+      "developer": "https://www.roblox.com/communities/72032651/Nibblebyte#!/about",
+      "description": "Fossil Force is an upcoming action-packed survival Roblox game inspired by the Jurassic Park movies. In this PvE game, your senses will be tested with deep visual fidelity and directional…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/fossil-force-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/fossil-force-featured-image-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/fossil-force/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "September 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#dd3333"
+        }
+      ],
+      "genres": [
+        "Action",
+        "RPG",
+        "Survival"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/72032651/Nibblebyte#!/about",
+        "discord": "https://discord.gg/t4htygeCpx",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 15,
+      "featured": false
+    },
+    {
+      "id": 31708,
+      "name": "Monsters in The Mansion",
+      "developer": "Ubermonster Productions",
+      "description": "Monsters in the Mansion is an upcoming asymmetrical horror-thriller Roblox Game developed by Ubermonster Productions. This is a multiplayer game for up to 9 players, with 8 playing as Survivors…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/monsters-in-the-mantion-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/monsters-in-the-mantion-featured-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/monsters-in-the-mansion/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "September 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#dd3333"
+        }
+      ],
+      "genres": [
+        "Action",
+        "Horror",
+        "RPG",
+        "Survival"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        }
+      ],
+      "social": {
+        "robloxGroup": "",
+        "discord": "https://discord.com/invite/aBNGF7dm2y",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@MonsterInTheMansion"
+      },
+      "popularity": 30,
+      "featured": false
+    },
+    {
+      "id": 31684,
+      "name": "Anime Heaven",
+      "developer": "PaidosDev",
+      "description": "Anime Heaven is an Anime Simulator title where, you won't believe this, you will be traveling across shonen worlds and collect iconic powerups that you have absolutely seen before, but…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Heaven-Logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/anime-heaven-920x280.png",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-heaven/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        },
+        {
+          "label": "Early Access (Closed)",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime",
+        "Simulation"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/1113158372/Anime-Heaven-x-Astris#!/about",
+        "discord": "https://discord.com/invite/grNGN4nCAR",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 5,
+      "featured": true
+    },
+    {
+      "id": 31665,
+      "name": "BloxNote",
+      "developer": "https://www.roblox.com/communities/340885040/Official-Bloxnote-Beta",
+      "description": "BloxNote is a killer-catching Roblox game inspired by Death Note. You will be assigned a random role: Investigator, L, or Kira. The role you get will determine your goal. If…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/blox-note-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/themes/bloxinformer-theme/assets/images/roblox_release_hub.png",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/113832557150558/BloxNote",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/bloxnote/",
+      "releaseTimestamp": 1788642000000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "mystery",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/340885040/Official-Bloxnote-Beta",
+        "discord": "https://discord.gg/zHYW3RZW6",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 25,
+      "featured": false
+    },
+    {
+      "id": 31654,
+      "name": "Anime Soulborn",
+      "developer": "X Studio G2",
+      "description": "Anime Soulborn is a Roblox simulator game, where you farm famous anime characters for exp and collect units and powers in order to become the strongest or cause you have…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Soulborn-Logo-96x96.png",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Soulborn-Wiki-Featured-Upcoming-Image-900x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/09/Anime-Soulborn-Wiki-Featured-Upcoming-Image.webp",
+      "robloxLink": "https://www.roblox.com/games/132005092093329/Anime-Soulborn",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/anime-soulborn/",
+      "releaseTimestamp": 1788494400000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime",
+        "Simulation"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/82097592/X-Studio-G2",
+        "discord": "https://discord.com/invite/TDD2B3XqXh",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 3,
+      "featured": true
+    },
+    {
+      "id": 31503,
+      "name": "Heroes of Dawn",
+      "developer": "",
+      "description": "Heroes of Dawn is an up n coming Dungeon Crawling RPG. Choose between 15+ Classes and start fighting mighty foes and even your friends. Heroes of Dawn is permadeath which…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/heroes-of-dawn-copy-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-Heroes-of-Dawn-Featured-Image-900x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-Heroes-of-Dawn-Featured-Image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/heroes-of-dawn/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Deveopment",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/12904827/Heroes-of-Dawn#!/about",
+        "discord": "https://discord.com/invite/heroesofdawn",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 2,
+      "featured": true
+    },
+    {
+      "id": 31192,
+      "name": "Kaiju Showdown",
+      "developer": "https://www.roblox.com/communities/34528025/Vex-Games-studio#!/about",
+      "description": "Kaiju Showdown is an open-world action Roblox Experience where you play as one of the many famous Kaiju monsters from movies and TV shows. This game features a progressive quest…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/kaiju-showdown-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/kaiju-showdown-featured-image.webp",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/events/2173272190072521400",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/kaiju-showdown/",
+      "releaseTimestamp": 1789837200000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Open World Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/34528025/Vex-Games-studio#!/about",
+        "discord": "https://discord.com/invite/j4W7vQ9zN",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 30,
+      "featured": false
+    },
+    {
+      "id": 31183,
+      "name": "Laplace",
+      "developer": "Six Faced World",
+      "description": "Laplace is an upcoming RPG based on Mushoku Tensei:Jobless Reincarnation. Gain a second chance at life in...Roblox and defeat epic bosses, learn powerful spells, and defeat formidable foes in the…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/Laplace-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/LaPlace-Featured-Image-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/LaPlace-Featured-Image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/laplace/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "2027",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        },
+        {
+          "label": "Early Access",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/571819143/Six-Faced-World#!/about",
+        "discord": "https://discord.gg/laplacegg",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@LaplaceRblx"
+      },
+      "popularity": 0,
+      "featured": false
+    },
+    {
+      "id": 31184,
+      "name": "UnExceptional",
+      "developer": "Evolved Studios",
+      "description": "UnExceptional is an upcoming Roblox anime fighting game developed by Evolved Studios and heavily inspired by the Kengan Ashura series, with early access launching August 21, 2026. Players create and…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/unexceptional-wiki-logo-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/unexceptiona-wiki-image-1-920x280.png",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/unexceptional-release-hub-visual1.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/unexceptional/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Late 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        },
+        {
+          "label": "Early Access",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime",
+        "Fighting"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/15742883/Evolved-Studios-ES#!/about",
+        "discord": "https://discord.com/invite/H2GJRuMR3",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 68,
+      "featured": false
+    },
+    {
+      "id": 31096,
+      "name": "The Veil",
+      "developer": "BlackStar Studios",
+      "description": "The Veil is a PvE &amp; PvP MMORPG Roblox title. It combines the mechanics of terraria with the aesthetics of Made in Abyss in amazing Roblox experience for you and…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/fPV6hguz_400x400-96x96.jpg",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/The-Veil.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/The-Veil.webp",
+      "robloxLink": "https://www.roblox.com/games/125503525638054/The-Veil",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/the-veil/",
+      "releaseTimestamp": 1788580800000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Open World Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/36025827/BlackstarDW-Studios",
+        "discord": "https://discord.com/invite/347fuFX92c",
+        "tiktok": "https://www.tiktok.com/@eleedev",
+        "youtube": "https://www.youtube.com/@RobloxBlackstarStudios"
+      },
+      "popularity": 2,
+      "featured": true
+    },
+    {
+      "id": 31077,
+      "name": "VESSEL",
+      "developer": "",
+      "description": "Vessel is an upcoming Sci-Fi Horror experience, developed by STS Communications. In this game, you and your friends will explore the space vessel KRONOS, which recently had an unwelcomed guest.…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/Screenshot-2026-08-19-111723-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/The_Vessel_-_Campaign_Logo_Test.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/Roblox-Vessel-Featured-Gameplay-Image.gif",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/vessel/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Late 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Staff Pick",
+          "color": "#8224e3"
+        }
+      ],
+      "genres": [
+        "Horror"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/7408442/Soda-Thief-Studios#!/about",
+        "discord": "https://discord.com/invite/Db9thncts",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@ThiefHandle"
+      },
+      "popularity": 20,
+      "featured": true
+    },
+    {
+      "id": 30947,
+      "name": "War Rivals",
+      "developer": "KizmoTek Studio",
+      "description": "War Rivals is an upcoming competitive FPS PvP Roblox experience developed by KizmoTek Studio, the team behind War Tycoon. The game focuses on fast-paced, skill-based gunfights with more realistic weapon…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/war-rivals-logo-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/war-rivals-featured-image.webp",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/121918565917280/War-Rivals",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/war-rivals/",
+      "releaseTimestamp": 1788206400000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        },
+        {
+          "label": "Alpha",
+          "color": "#1e73be"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Open World Action",
+        "Shooter"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/3115970/KizmoTek-Studio",
+        "discord": "https://discord.gg/VTveGDrN2f",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 60,
+      "featured": false
+    },
+    {
+      "id": 30870,
+      "name": "Scrooms",
+      "developer": "",
+      "description": "Scrooms is an up-and-coming creature-capture Roblox Experience where you use the power of magical instruments to discover and capture unique mushroom creatures. You will explore islands, collect instruments, and fill…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/scrooms-featured-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/themes/bloxinformer-theme/assets/images/roblox_release_hub.png",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/scrooms/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Sometime in 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Adventure",
+        "Open World Action"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/users/764791626/profile",
+        "discord": "https://discord.gg/gsENvETwf",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 10,
+      "featured": false
+    },
+    {
+      "id": 30730,
+      "name": "Nethros",
+      "developer": "Prival Studios",
+      "description": "Nethros is an expansive Roblox RPG where players journey to the newly discovered continent of Pandora to wage war over its lands and resources through faction-based PvP and guild alliances.…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2025/09/nethroslogo.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/09/nethrosfeature.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/nethros/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Staff Pick",
+          "color": "#dd3333"
+        }
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/34797995/Prival-Studios#!/about",
+        "discord": "https://discord.com/invite/nethros",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@NethrosRBLX"
+      },
+      "popularity": 53,
+      "featured": false
+    },
+    {
+      "id": 30719,
+      "name": "Tokyo: RE",
+      "developer": "9sGames",
+      "description": "Inspired by Tokyo Ghoul: re, Tokyo: RE is a fast-paced, action-combat Roblox experience centered around high-stakes PvP and faction warfare between the CCG and Ghoul factions. Choosing your side dictates…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/tokyo-re-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/09/fgasashfa.png",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/13026442119/",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/tokyo-re/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/17362961/9sGames#!/about",
+        "discord": "https://discord.com/invite/tokyore",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@noxxy3563"
+      },
+      "popularity": 12,
+      "featured": false
+    },
+    {
+      "id": 30709,
+      "name": "Vox Seas",
+      "developer": "Vox Seas",
+      "description": "Vox Seas is an open-world Roblox RPG where players sail between unique islands, complete quests, and allocate earned EXP into stats to build increasingly powerful characters. Starting off with one…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/vox-seas-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/08/voxseasfeature.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/vox-seas/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/35566755/Vox-Seas#!/about",
+        "discord": "https://discord.com/invite/VoxSeas",
+        "tiktok": "https://www.tiktok.com/@bloxseasofficial?enable_tiktok_webview=true",
+        "youtube": "https://www.youtube.com/@VoxSeasGame"
+      },
+      "popularity": 34,
+      "featured": false
+    },
+    {
+      "id": 30700,
+      "name": "Rogueblox",
+      "developer": "Rogueblox",
+      "description": "Rogueblox is a permadeath roguelike Roblox RPG where players explore the chaos-ridden open world of Veyra to battle monsters, clear dungeons, and engage in high-risk PvP. Emphasizing high replayability and…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/rogueblox-game-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/07/roguebloxfeatured.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/rogueblox-gameplay.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/rogueblox/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Open World Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/5161694/Rogueblox#!/about",
+        "discord": "https://discord.com/invite/rogueblox",
+        "tiktok": "https://www.tiktok.com/@roguebloxdev",
+        "youtube": "https://www.youtube.com/@RoguebloxGame"
+      },
+      "popularity": 57,
+      "featured": false
+    },
+    {
+      "id": 30690,
+      "name": "Hekmatyar",
+      "developer": "Heartsake and Partners",
+      "description": "Hekmatyar is a looter-shooter Roblox experience. Loot gear, fight other players and NPCs, get better guns and raise your reputation. The game is inspired by Jormungand anime and manga series.…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/Hekmatyar-Icon-Wiki-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/06/hekmatyarfeature.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/hekmatyar/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime",
+        "Shooter"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/33770718/Heartsake-and-Partners#!/about",
+        "discord": "https://discord.com/invite/G87RAhbBkw",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 30,
+      "featured": false
+    },
+    {
+      "id": 30687,
+      "name": "Heian",
+      "developer": "Bludies",
+      "description": "Heian is an open world Action RPG inspired by Jujutsu Kaisen anime and manga series. You get to make your own character, use various cursed techniques and become stronger as…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/Heian-Wiki-Logo-New-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/06/heianfeature.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2025/06/ice-formation-quest-npc-heian.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/heian/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "Anime",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/32428911/Bludies#!/about",
+        "discord": "https://discord.com/invite/EYpSkYUrnX",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@HeianRoblox"
+      },
+      "popularity": 35,
+      "featured": false
+    },
+    {
+      "id": 30678,
+      "name": "Itami",
+      "developer": "FreshThingInnit",
+      "description": "Itami is an upcoming Roblox action RPG developed by v2 Itami and inspired by the My Hero Academia universe. Players start by creating a custom character and choosing a morality…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2025/12/itami-featured-image.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/12/itami-featured-image.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/itami-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/itami/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/34303467/v2-Itami#!/about",
+        "discord": "https://discord.com/invite/itami",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@fresh33m"
+      },
+      "popularity": 0,
+      "featured": false
+    },
+    {
+      "id": 30668,
+      "name": "Pocket Anime",
+      "developer": "Gamyng Corp",
+      "description": "Pocket Anime is a monster catching Roblox title, where instead of capturing different creatures you will be catching iconic anime characters known as animos. Fill up your arsenal with animes…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/Site-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-hq720.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-hq720.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/pocket-anime/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "monster catching",
+        "RPG",
+        "Turn Based"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/13493421/Gamyng-Corp#!/about",
+        "discord": "https://discord.com/invite/pocketanime",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 4,
+      "featured": true
+    },
+    {
+      "id": 30666,
+      "name": "Ninja",
+      "developer": "Shadows Amongst Men",
+      "description": "Ninja (CC) is a an action adventure RPG Roblox title, inspired by Hell’s Paradise franchise as well as other parry based games. It fuses both permadeath style gameplay with roguelike elements, which players…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2025/12/ninja-wiki-icon.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-ninja-wiki-feature.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-ninja-wiki-feature.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/ninja/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        },
+        {
+          "label": "Maybe Cancelled",
+          "color": "#dd3333"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "Anime"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/33189313/Shadows-Amongst-Men#!/about",
+        "discord": "",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 1,
+      "featured": false
+    },
+    {
+      "id": 30654,
+      "name": "ENVY",
+      "developer": "Envy_Roblox",
+      "description": "ENVY is an open-world survival RPG inspired by Rogue Lineage where players traverse a sprawling landscape to battle mobs, world bosses, and rival players while fighting for one of two…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2025/12/envy-featured-image.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2025/12/envy-featured-image.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/envy/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Open World Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/35876754/Envy-Roblox#!/about",
+        "discord": "https://discord.com/invite/envyroblox",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 46,
+      "featured": false
+    },
+    {
+      "id": 30652,
+      "name": "Grand Alfheim",
+      "developer": "Grand Alfheim",
+      "description": "Grand Alfheim is an immersive Roblox MMORPG inspired by the Alfheim Online arc of Sword Art Online, where players fly across an expansive world, complete diverse questlines, and attempt to…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/01/Game_Icon-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/01/asuna_vs_yuki_without_logo-920x280.jpg",
+      "gameplayImage": "",
+      "robloxLink": "https://www.roblox.com/games/16361990076/Grand-Alfheim",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/grand-alfheim/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Early Access",
+          "color": "#20c0c9"
+        },
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/32393597/Grand-Alfheim#!/about",
+        "discord": "https://discord.com/invite/GrandAlfheim",
+        "tiktok": "",
+        "youtube": ""
+      },
+      "popularity": 98,
+      "featured": false
+    },
+    {
+      "id": 30649,
+      "name": "Eleons",
+      "developer": "Eleon Co.",
+      "description": "Eleons is the highly anticipated Monster Catching game on Roblox. You will start your adventure by choosing one of three starting monsters (eleons) and embark on your journey to become…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/08/noFilter-1-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-dedeeddededede-1024x663-1-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-dedeeddededede-1024x663-1.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/eleons/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "2027",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Adventure",
+        "monster catching"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/34937845/Eleon-Co#!/about",
+        "discord": "https://discord.com/invite/eleons",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@eleonsroblox"
+      },
+      "popularity": 80,
+      "featured": true
+    },
+    {
+      "id": 30643,
+      "name": "RELL Seas",
+      "developer": "RELL GAMES",
+      "description": "RELL Seas is an anime action-adventure Roblox experience inspired by One Piece that immerses players in a vast, open ocean filled with distinct islands, quest-giving NPCs, and high-stakes boss battles.…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/01/RELL-Seas-Wiki-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/01/Rell-Seas-Feature-wiki-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/rell-seas/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#1e73be"
+        }
+      ],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/4939446/RELL-GAMES#!/about",
+        "discord": "https://discord.com/invite/rellgames",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/channel/UCLaduTRRWdzU8kq9AoqTRlw"
+      },
+      "popularity": 100,
+      "featured": false
+    },
+    {
+      "id": 30646,
+      "name": "Holy War X",
+      "developer": "Alphirex",
+      "description": "Holy War X is an upcoming Roblox RPG developed by Alphirex Studio and heavily inspired by the Seven Deadly Sins universe. Featuring a blend of linear and non-linear progression, players…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/01/holy-war-x-logo-featured-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/01/holy-war-x-featured-image-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/holy-war-x-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/holy-war-x/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/2914853/Alphirex-Studio#!/about",
+        "discord": "https://discord.com/invite/holywar",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@Alphirex"
+      },
+      "popularity": 86,
+      "featured": false
+    },
+    {
+      "id": 30639,
+      "name": "Magoi",
+      "developer": "Magoi",
+      "description": "Magoi is an MMO Action RPG inspired by Magi, a famous anime/manga series. In Magoi you get to explore the world of Magi as you interact with other players, fight enemies, clear dungeons, and…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/03/MAGOI-game-icon-wiki-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/03/MAGOI-Featured-Image-WiKI.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/Magoi-Gif.gif",
+      "robloxLink": "https://www.roblox.com/games/14504814749/Magoi",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/magoi/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "2027",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime",
+        "Open World Action"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/15505644/Magoi#!/about",
+        "discord": "https://discord.com/invite/magoi",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@MagoiRBLX"
+      },
+      "popularity": 20,
+      "featured": true
+    },
+    {
+      "id": 30641,
+      "name": "Severity",
+      "developer": "Severity Official",
+      "description": "Severity is an upcoming Roblox tornado-chasing experience that immerses players in cinematic supercells featuring hyper-realistic weather effects like dynamic rain, cloud structures, flying debris, and high-fidelity tornadoes. Navigating a massive…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/03/severity-main-wiki-logo-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/03/severity-wiki-feature-image-920x280.webp",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/severity/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Late 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/695028244/Severity-Official#!/about",
+        "discord": "https://discord.com/invite/Severity",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@SeverityRBX"
+      },
+      "popularity": 12,
+      "featured": false
+    },
+    {
+      "id": 30640,
+      "name": "Ascension",
+      "developer": "Alp",
+      "description": "Ascension is an open-world Roblox RPG featuring turn-based combat heavily inspired by Fear &amp; Hunger, standing out from typical action titles by integrating timing-based dodge mechanics and five distinct minigames…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/01/noFilter-1-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/01/image-7-1.png",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/ascension/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG",
+        "Turn Based"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/3467623/Ascensions#!/about",
+        "discord": "https://discord.com/invite/VJbGkPa3Q9",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@TheGoldKiller"
+      },
+      "popularity": 34,
+      "featured": false
+    },
+    {
+      "id": 30626,
+      "name": "Four Blues",
+      "developer": "Four Blues",
+      "description": "Four Blues is an upcoming Roblox action-adventure game inspired by the popular One Piece series, where players sail the open seas and fight powerful enemies. Gameplay centers on forming or…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/05/four-blues-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/05/four-blues-featured-image.png",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/four-blues-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/four-blues/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Q4 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "Adventure"
+      ],
+      "platforms": [],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/34223726/FOUR-BLUES#!/about",
+        "discord": "https://discord.com/invite/four-blues-1233557965135417395",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@MeloInteractive/featured"
+      },
+      "popularity": 55,
+      "featured": false
+    },
+    {
+      "id": 30624,
+      "name": "Slayers 2",
+      "developer": "Ouw Productions",
+      "description": "Slayers 2 (also known as Project Slayers 2) is an open-world Action RPG on Roblox developed by Ouw Production, bringing players into the universe of Demon Slayer. Players create and…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/06/project-slayers-2-wiki-feature-icon-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/06/project-slayers-2-wiki-feature-image-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/slayers-2-release-hub-feature-image.webp",
+      "robloxLink": "https://www.roblox.com/games/16205713724/Slayers-2",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/slayers-2/",
+      "releaseTimestamp": 1789761600000,
+      "releaseDateLabel": "Released!",
+      "countdownTier": "released",
+      "colorClass": "text-green-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "Released",
+          "color": "#81d742"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "",
+        "discord": "https://discord.com/invite/projectslayers",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@ouwproductions/featured"
+      },
+      "popularity": 78,
+      "featured": false
+    },
+    {
+      "id": 30620,
+      "name": "Beyond Nen",
+      "developer": "Decay",
+      "description": "Beyond Nen is a Roblox action RPG set in the Hunter x Hunter universe, where players embark on a journey across Whale Island and beyond to become a Pro Hunter.…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/07/Beyond-Nen-Wiki-Featured-Logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/07/Beyond-Nen-Wiki-Featured-Image-Roblox-experience-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/beyond-nen-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/beyond-nen/",
+      "releaseTimestamp": 1791075600000,
+      "releaseDateLabel": "20h 32m 05s",
+      "countdownTier": "imminent",
+      "colorClass": "text-red-400",
+      "isCountdown": true,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/8407093/Beyond-Nen#!/about",
+        "discord": "https://discord.com/invite/9yfvegdWvF",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@DecxyRbx"
+      },
+      "popularity": 50,
+      "featured": false
+    },
+    {
+      "id": 30628,
+      "name": "GRAVEBOUND",
+      "developer": "Octik",
+      "description": "GRAVEBOUND is an upcoming Roblox souls-like experience developed by a single creator, drawing heavy inspiration from Bloodborne and other FromSoftware titles. Players must navigate a dark, cryptic world filled with…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/02/gravebound-wiki-feature-icon-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/02/gravebound-wiki-feature-image-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/gravebound-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/gravebound/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Q4 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/16353753/District-1#!/about",
+        "discord": "https://discord.com/invite/xjS8KSAPsq",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@DISTRICT_1/videos"
+      },
+      "popularity": 43,
+      "featured": false
+    },
+    {
+      "id": 30605,
+      "name": "100 Crimson Nights",
+      "developer": "100 Crimson Nights",
+      "description": "100 Crimson Nights is an open-world survival-horror RPG with a dark fantasy twist where players must endure an increasingly dangerous, apocalyptic land ruled by Dracula. Combining \"open-world Alien Isolation\" gameplay…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/07/crimson-nights-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/07/100-Crimson-Nights-Featured-banner-wiki.jpg",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/100-crimson-nights-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/100-crimson-nights/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "August 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Horror"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/1047197560/100-Crimson-Nights#!/about",
+        "discord": "https://discord.com/invite/crimsonnights",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@a100crimsonnights"
+      },
+      "popularity": 62,
+      "featured": false
+    },
+    {
+      "id": 30632,
+      "name": "Windbound",
+      "developer": "Windbound",
+      "description": "Windbound is an open-world Roblox action RPG developed by the creators of Peroxide, where players explore four main sky islands and various hidden locations. Your adventure centers on experimenting with…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/02/Windbound-Wiki-Featured-Image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/02/Windbound-Wiki-Featured-Image.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/windbound-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/windbound/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/34161421/Windbound#!/about",
+        "discord": "https://discord.com/invite/Q9ShtFESqb",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@ShaelRBLX"
+      },
+      "popularity": 51,
+      "featured": false
+    },
+    {
+      "id": 30636,
+      "name": "Mashle Academy",
+      "developer": "Tony",
+      "description": "Mashle Academy is an upcoming Roblox action RPG inspired by the anime and manga series Mashle: Magic and Muscles, where players step into a world dominated by physical strength and…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/01/mashle-academy-wiki-logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/01/mashle-academy-feature-image-wiki.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/mashle-academy-release-hub-feature-image.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/mashle-academy/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Action",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/32643289/Mashle-Academy#!/about",
+        "discord": "https://discord.com/invite/EZM2YjWUQS",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@Aricku/featured"
+      },
+      "popularity": 46,
+      "featured": false
+    },
+    {
+      "id": 30637,
+      "name": "Aurora",
+      "developer": "fliesies0",
+      "description": "Aurora is an upcoming Roblox RPG that delivers a story-driven spin on turn-based monster-catching through questing across various towns, stealth-based captures, and dynamic player trading. After choosing from 7 distinct…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/01/aurora-icon-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/01/aurora-featured-image.png",
+      "gameplayImage": "",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/aurora/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Middle of 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG",
+        "Turn Based"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "",
+        "discord": "https://discord.com/invite/playaurora",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@AuroraOnRoblox"
+      },
+      "popularity": 27,
+      "featured": false
+    },
+    {
+      "id": 30629,
+      "name": "Eyes of Diamond",
+      "developer": "Eyes of Diamond",
+      "description": "Eyes of Diamond is an upcoming Jojo's Bizarre Adventure Roblox title. It will be set in Morioh-cho where you will paly through a unique story, battle fierce bosses from across…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/04/eyes-of-diamond-logo-feature-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-Eyes-of-Diamond-1-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/resized-Eyes-of-Diamond-1.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/eyes-of-diamond/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "TBA",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "Anime",
+        "RPG"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        },
+        {
+          "icon": "fa-gamepad",
+          "color": "#fdcb6e",
+          "label": "Console"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/4318317/Eyes-of-Diamond#!/about",
+        "discord": "https://discord.com/invite/eod",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@eyes_of_diamond"
+      },
+      "popularity": 9,
+      "featured": false
+    },
+    {
+      "id": 30619,
+      "name": "Shinsei",
+      "developer": "Parallel DevTeam",
+      "description": "Shinsei is an upcoming immersive Naruto Roblox title. Unlike other Naruto titles, Shinsei ambitiously wants the player to explore the world, and live life as a shionobi would in the…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/04/Shinsei-Roblox-game-Wiki-main-image-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/Shinsei-Featured-Image-920x280.webp",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/Shinsei.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/shinsei/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Late 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Most Anticipated",
+          "color": "#eeee22"
+        }
+      ],
+      "genres": [
+        "Anime"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/6328633/Parallel-DevTeam#!/about",
+        "discord": "https://discord.com/invite/shinsei",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/channel/UC9QlVuas5BvpFJfJ_9JxxZw"
+      },
+      "popularity": 80,
+      "featured": true
+    },
+    {
+      "id": 30606,
+      "name": "A Bizarre Race",
+      "developer": "A Bizarre Race",
+      "description": "A Bizarre Race is an Anime Racing Roblox title, inspired by upcoming Jojo season, Steel Ball Run. You will race against a wave of other players, each having unique stand…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/05/A-Bizarre-Race-Wiki-Robblox-title-based-on-Steel-Ball-Run-ABR-Wiki-Logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/08/A-Bizarre-Race-Roblox-Jojo-game-920x280.jpg",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/A-Bizarre-Race-Upcoming-Image.webp",
+      "robloxLink": "https://www.roblox.com/games/75601918647229/A-Bizarre-Race",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/a-bizarre-race/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Q4 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [
+        {
+          "label": "Highly Anticipated",
+          "color": "#8224e3"
+        }
+      ],
+      "genres": [
+        "Anime",
+        "Racing"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/847719076/A-Bizarre-Race#!/about",
+        "discord": "https://discord.com/invite/Abizarrerace",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@ABizarreRaceOfficial"
+      },
+      "popularity": 2,
+      "featured": false
+    },
+    {
+      "id": 30599,
+      "name": "Scrapbook Saga",
+      "developer": "Faded's Projects",
+      "description": "Scrapbook Saga is a Paper Mario-inspired RPG that turns your personal avatar into a paper figure as you embark on a multi-chapter adventure solo or alongside up to three friends.…",
+      "logo": "https://bloxinformer.com/wp-content/uploads/2026/07/Scrapbook-Saga-Logo-96x96.webp",
+      "banner": "https://bloxinformer.com/wp-content/uploads/2026/07/scrapbook-saga-feature-920x280.png",
+      "gameplayImage": "https://bloxinformer.com/wp-content/uploads/2026/08/scrapbook-saga-featured-2.webp",
+      "robloxLink": "",
+      "permalink": "https://bloxinformer.com/upcoming-roblox-games/scrapbook-saga/",
+      "releaseTimestamp": null,
+      "releaseDateLabel": "Summer 2026",
+      "countdownTier": "undefined",
+      "colorClass": "text-purple-400",
+      "isCountdown": false,
+      "statuses": [
+        {
+          "label": "In Development",
+          "color": "#dd9933"
+        }
+      ],
+      "featuredTags": [],
+      "genres": [
+        "RPG",
+        "Turn Based"
+      ],
+      "platforms": [
+        {
+          "icon": "fa-desktop",
+          "color": "#a1a1a1",
+          "label": "PC"
+        },
+        {
+          "icon": "fa-mobile-alt",
+          "color": "#00b894",
+          "label": "Mobile"
+        }
+      ],
+      "social": {
+        "robloxGroup": "https://www.roblox.com/communities/8233608/Fadeds-Projects#!/about",
+        "discord": "https://discord.com/invite/ZsEEmJN",
+        "tiktok": "",
+        "youtube": "https://www.youtube.com/@FadedBFox"
+      },
+      "popularity": 50,
+      "featured": false
+    }
+  ]
+}
