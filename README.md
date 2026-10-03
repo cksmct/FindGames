@@ -756,6 +756,31 @@ Linux / macOS（crontab）：
 | 先存状态还是先发 Pages | **先存状态** | 万一 Pages 没配好，采集数据也不会丢 |
 | 部署方式 | 官方 `upload-pages-artifact` + `deploy-pages` | 不产生 `gh-pages` 提交，也不需要额外 token |
 
+### 🔒 把站点藏起来（不公开）：四层，从弱到强
+
+**先认清一个前提**：这个仓库是**公开**的，产物又存在 `radar-data` 分支里 ——
+实测任何人**不用登录**就能下载整份数据：
+
+```bash
+curl -sI https://raw.githubusercontent.com/cksmct/FindGames/radar-data/data/watchlist.json
+# → HTTP/2 200 · 306 KB（2026-10-03 实测）
+```
+
+**所以"纯前端密码门"是假门**：密码会写进公开源码（等于公开）；`201314` 这种 6 位数只有 10⁶ 组合，秒破；
+就算只存哈希，`data/*.json` 照样能直接下载。真要藏，只能靠下面几层组合：
+
+| 层 | 做法 | 挡住什么 | 代价 / 注意 |
+|---|---|---|---|
+| ⓪ **noindex**（已做） | `web/robots.txt` + `web/_headers` 的 `X-Robots-Tag` + `<meta name="robots">` | 搜索引擎收录（`X-Robots-Tag` 连 `data/*.json` 一起管） | **不是访问控制**，只挡爬虫 |
+| ① **Cloudflare Access**（推荐） | Zero Trust → Access → Applications → Add self-hosted → 选你的 Pages 域；策略 Allow = 指定邮箱，登录方式 One-time PIN（邮箱验证码） | 没通过验证的一切请求（HTML + JSON + 所有文件） | 零代码、免费（≤50 用户）；登录是**邮箱验证码**而不是共享密码；已被收录的页面去 Search Console 用 Remove URLs 清 |
+| ② **Pages worker 密码页** | `web/_worker.js`（Pages advanced mode）+ Pages 环境变量 `RADAR_PASSWORD`：服务端校验 + HMAC 签名 cookie | 同上，但体验是"输入密码进站"（一个密码可以多人共用） | 要维护 ~50 行 worker；**环境变量改了必须重新部署才生效**；`RADAR_PASSWORD` 缺失时**按"拒绝一切"处理**（宁可站点打不开，也不要静默公开） |
+| ③ **仓库转私有** | GitHub → Settings → General → Danger Zone → Change visibility → Private | `radar-data` 里的全部数据（上面那条 `curl` 立刻拿不到） | 私有仓库 Actions 免费额度 **2000 分钟/月**，本项目实测 ≈150~200 分钟/月（够用）；转私有后本仓库源码也不再公开 |
+
+> ① 与 ② **二选一**（① 更省事、更安全，因为它连静态资源一起挡）；**③ 必须做**，
+> 否则前两层等于"装了门，但数据还有一条后门"。
+>
+> 🛑 别用"把密码写在 `web/app.js` 里"这种做法 —— 见上，那等于把钥匙挂在公开的门上。
+
 #### 关于「更新延迟」：先分清两件事
 
 这个项目**没有 build 步骤**（不需要 `npm install`、不需要编译），Pages 也不是「push 才构建」——我们是把静态产物直接上传。所以**不存在构建排队**。延迟只有一个来源：**Actions 的 `schedule` 调度排队**。

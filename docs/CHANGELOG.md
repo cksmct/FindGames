@@ -1123,6 +1123,26 @@ iOS 整体靠前，于是「4 条已上架」整块压在「1 天后」前面，
 > 用户说「发售1天、上架1天、发售2天、上架2天」，我读成"交错"，他要的是"两块各自按天排队"。
 > 补救办法不是猜，而是**先把可验证的事实摆出来**（距离分布 + 每行的原始字段），再让他指认。
 
+### 26. 「不公开这个站」：先补 noindex，把四层方案写进 README（2026-10-03）
+
+用户问「我有办法为这个网站加一层保护吗？不公开它」。
+
+**先给证据**（这条决定了"能不能只做前端密码门"）：仓库是公开的，产物在 `radar-data` 分支 ——
+`curl -sI https://raw.githubusercontent.com/cksmct/FindGames/radar-data/data/watchlist.json`
+**HTTP/2 200 · 306 KB**，不需要任何凭据。所以**纯前端密码门 = 假门**：
+密码会写进公开源码（`201314` 只有 10⁶ 组合，秒破）、哈希也挡不住、`data/*.json` 照样直下。
+
+本次落地（低风险、与选哪种门无关的一层）：
+
+| 文件 | 内容 |
+|---|---|
+| 🆕 `web/_headers` | `/*` → `X-Robots-Tag: noindex, nofollow, noarchive`（`X-Robots-Tag` 连 `data/*.json` 一起管，meta 管不到 JSON） |
+| 🆕 `web/robots.txt` | `User-agent: * / Disallow: /` |
+| `web/index.html` | `<meta name="robots" content="noindex, nofollow, noarchive">` |
+| `README.md` | 新增「🔒 把站点藏起来（不公开）：四层，从弱到强」：⓪ noindex · ① Cloudflare Access（推荐，零代码、真鉴权，登录=邮箱验证码）· ② Pages worker 密码页（`RADAR_PASSWORD` 环境变量 + 签名 cookie，缺省拒绝一切）· ③ **仓库转私有**（不做这条，①② 只是"装了门但数据还有后门"）；并写明私有仓库 Actions 额度 2000 分钟/月 vs 本项目实测 ≈150~200 分钟/月 |
+
+**待用户选择**：① 还是 ②（都需要他给域名 / 在 CF 侧配环境变量），以及是否同意 ③ 转私有。
+
 ---
 
 ## 相关文档

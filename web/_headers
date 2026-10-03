@@ -1,0 +1,7 @@
+# Cloudflare Pages 会读这个文件（构建时随 web/ 一起进 dist/）。
+# 目的：**别被搜索引擎收录** —— 用 X-Robots-Tag 覆盖所有文件类型（含 data/*.json），
+# 比只在 HTML 里写 meta 更彻底（meta 管不到 JSON）。
+# 🛑 这不是"访问控制"：它只挡爬虫，任何人拿到网址仍可直接打开。
+#    真正的门在域名前面（Cloudflare Access）或 worker 校验（见 README「把站点藏起来」）。
+/*
+  X-Robots-Tag: noindex, nofollow, noarchive

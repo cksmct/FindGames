@@ -1,0 +1,4 @@
+# 这是个人内部看板，明确要求不索引（配合 web/_headers 的 X-Robots-Tag 一起用）。
+# 注意：robots.txt 只约束"守规矩的爬虫"；真正不想让人看，得在前面加访问门（见 README）。
+User-agent: *
+Disallow: /
