@@ -1051,6 +1051,43 @@ radar-data 收到本机提交：blox-snapshot: 2026-10-02T12:55:19.189Z (61 game
 > ⏱ 单轮耗时约 **1~3 分钟**（大头是 depth=1 克隆 `radar-data`，那份数据有几十 MB 级 JSON），
 > 所以 `LastTaskResult=267009`（正在跑）是正常的，别当成卡住。
 
+### 25. 潜伏列表排序：同距离内「发售 / 上架」逐条交错（2026-10-03）
+
+**用户反馈**（附截图）：「排序是有问题的，我想要是 发售1天、上架1天、发售2天、上架2天这么排」。
+截图实测：#1~#4 全是 iOS「已上架 1 天」，#5~#9 全是 Steam「1 天后」。
+
+**根因不是"没排"，是"交错意图被次级键吃掉了"**：主键早就把两个方向凑进同一个距离桶
+（`releaseInDays` 与 `daysSince` 同轴），但桶内次级键是 `rank` ——
+iOS 的 `rank` 是**榜单名次**（2~5），Steam 的是**愿望单序位**（60+）→
+iOS 整体靠前，于是「4 条已上架」整块压在「1 天后」前面，交错完全失效。
+
+**改法（`src/lib/watchlist.mjs`，唯一事实源）**
+
+1. 主键改成 `|距离|`：`Math.abs(releaseInDays ?? daysSince)`，未定档沉底（语义不变，只是显式取绝对值）；
+2. **同距离内两个方向逐条交错**（发售在前、上架在后，多出来的接在后面）；
+3. 桶内次级键只在**同方向内部**生效（Steam 按愿望单序位 · Roblox 按在线 · iOS 按榜单名次）。
+
+**顺带修掉一个更隐蔽的缺陷：服务端与前端各有一份排序公式，已经漂移。**
+旧服务端 tie-break 是"来源分层（steam 优先）"，而它同时决定 `maxItems` 截断时保留谁；
+前端 `WATCH_SORTS.date` 却复制了主键并按 `rank` 排 →
+**「谁被留下」和「谁排在前面」是两套标准**。现在前端这个档位 `return 0`（沿用服务端顺序），
+`watchPrimary()` 删除；其它排序键靠稳定排序兜底，并列时仍按服务端顺序（铁律 7：不要写第二份公式）。
+
+**验收（本地实跑 `--only-watchlist`，171 条）**
+
+```
+ 1  1 天  发售    steam     Grave Of Voices        愿望单 #63
+ 2  1 天  已上架  appstore  Groundbound            new-paid #2
+ 3  1 天  发售    steam     Catventure             愿望单 #72
+ 4  1 天  已上架  appstore  K線對決 Candle Clash     new-free #4
+ 5  1 天  发售    steam     AutoChart             愿望单 #71
+ 6  1 天  已上架  appstore  Boston T Operator      new-free #5
+ …
+21  1 天  发售    roblox    Beyond Nen
+22  1 天  已上架  appstore  Dungeon Swipe Game
+距离分布：1→25 · 2→37 · 3→5 · 4→7 · 5→14 · 6→9 … 未定档 34（沉底）
+```
+
 ---
 
 ## 相关文档

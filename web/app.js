@@ -1711,19 +1711,13 @@
     return d + " 天后";
   }
 
-  /**
-   * 排序主键（必须与服务端 watchlist.mjs 的 primaryKey 一致）：
-   * iOS 的"刚上架"用**已上线天数**当主键 —— 语义上「3 天前上架」与「3 天后发售」都是"3 天的事"，
-   * 都是现在该动手的信号，混排才能一眼看出"最近发生了什么"。
-   */
-  function watchPrimary(x) {
-    if (x.source === "appstore") {
-      if (x.daysSince != null) return x.daysSince;          // 已上架：按「上架几天」
-      if (x.releaseInDays != null) return x.releaseInDays;  // 🆕 预购：按「还有几天发售」（与服务端 primaryKey 一致）
-      return 1e9;
-    }
-    return x.releaseInDays == null ? 1e9 : x.releaseInDays;
-  }
+  // 🛑 2026-10-03：**默认顺序由服务端算好，前端不再重算**（单一事实源）。
+  //   旧版这里有一份 `watchPrimary()` 复制服务端的主键，两边必然漂移 ——
+  //   实测后果：服务端按"来源分层（steam 优先）"定 maxItems 截断，前端按 `rank` 排，
+  //   于是"谁被留下"和"谁排在前面"是两套标准。
+  //   现在：服务端输出即最终顺序（距离升序 + 同距离内发售/上架交错，见 watchlist.mjs），
+  //   前端这个档位返回 0 = 保持服务端顺序；其它排序键靠**稳定排序**兜底（并列时仍按服务端顺序）。
+  //   需要的"天数"字段（releaseInDays / daysSince）仍在条目里，别的排序键继续用。
 
   /** 表格里的链接列：永远给全，测不到也不影响点击 */
   function watchLinks(it) {
@@ -1743,10 +1737,9 @@
   }
 
   var WATCH_SORTS = {
-    // ⏱ 最近发售：有确切日期的按天数升序，未定档沉底（默认）
-    date: function (a, b) {
-      return watchPrimary(a) - watchPrimary(b) || (a.rank || 1e9) - (b.rank || 1e9);
-    },
+    // ⏱ 最近发售（默认）：**直接沿用服务端顺序**（距离升序 + 同距离内「发售/上架」交错）。
+    //   不在前端重算 —— 两份公式必然漂移（详见上面那段注释）。
+    date: function () { return 0; },
     // 🪟 窗口优先：黄金窗口最前
     window: function (a, b) {
       var wa = W_ORDER[a.window] == null ? 9 : W_ORDER[a.window];

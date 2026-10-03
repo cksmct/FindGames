@@ -796,32 +796,55 @@ export async function buildWatchlist(cfg, session) {
     }
   }
 
-  // ── 排序：**发售日从近到远**（未定档沉底）。
+  // ── 排序：**按"距离现在多少天"升序，同距离内两个方向交错**（唯一事实源）。
   //
   // 🛑 2026-09-21 用户反馈后改的：旧版按"窗口"分组（build 优先），结果 Roblox 的
   //    「未定档 / TBA」条目全部挤在清单最前面，看不出哪个游戏最近发售 = 没有信息量。
-  //    现在以"还有几天发售"为主键 —— 服务端这个顺序同时决定 maxItems 截断时保留谁，
-  //    所以有日期的条目必须先被保住。
   //
   // 🆕 2026-09-24：iOS 的"刚上架"条目用 `daysSince` 当同一个主键 ——
   //    语义上「3 天前上架」和「3 天后发售」都是"3 天的事"，都是现在该动手的信号。
-  const primaryKey = (x) => {
-    if (x.source === "appstore") {
-      if (x.daysSince != null) return x.daysSince;          // 已上架：按「上架几天」
-      if (x.releaseInDays != null) return x.releaseInDays;  // 🆕 预购：按「还有几天发售」
-      return 1e9;
-    }
-    return x.releaseInDays == null ? 1e9 : x.releaseInDays;
+  //
+  // 🆕 2026-10-03（用户反馈："我想要是 发售1天、上架1天、发售2天、上架2天这么排"）：
+  //    旧实现只把两个方向**凑到同一个距离桶**里，但桶内次级键是 `rank`
+  //    （iOS 是榜单名次 2~5，Steam 是愿望单序位 60+）→ 结果 4 条「已上架 1 天」整块排在
+  //    「1 天后」前面，交错意图完全失效（实测截图：#1~#4 全 iOS，#5~#9 全 Steam）。
+  //    现在：① 主键 = **|距离|**（发售用 releaseInDays、已上架用 daysSince，未定档沉底）；
+  //          ② 同一个距离内把两个方向**逐条交错**（发售优先，再上架，再发售…）。
+  //    ⚠️ 这个顺序同时决定 maxItems 截断时保留谁 —— 有日期的必须先被保住。
+  const distanceOf = (x) => {
+    if (x.source === "appstore" && x.daysSince != null) return x.daysSince;   // 已上架：正数 = 几天前上架
+    if (x.releaseInDays != null) return x.releaseInDays;                      // 未发售：正数 = 还有几天
+    return null;                                                              // 未定档
   };
-  items.sort((a, b) => {
-    const da = primaryKey(a);
-    const db = primaryKey(b);
-    if (da !== db) return da - db;
-    if (a.source === "steam" && b.source === "steam") return (a.rank || 1e9) - (b.rank || 1e9);
+  const isListed = (x) => x.source === "appstore" && x.daysSince != null;     // 「已上架」那一支
+  const distKey = (x) => { const d = distanceOf(x); return d == null ? Infinity : Math.abs(d); };
+  // 桶内次级键：**同方向内部**才有意义（跨方向由交错处理，不再按来源分层）
+  const withinTie = (a, b) => {
+    if (isListed(a) && isListed(b)) return (a.rank || 1e9) - (b.rank || 1e9);                    // iOS 榜单名次
+    if (a.source === "steam" && b.source === "steam") return (a.rank || 1e9) - (b.rank || 1e9);  // 愿望单序位
     if (a.source === "roblox" && b.source === "roblox") return (b.players || 0) - (a.players || 0);
-    if (a.source === "appstore" && b.source === "appstore") return (a.rank || 1e9) - (b.rank || 1e9);
-    return a.source === "steam" ? -1 : 1;
-  });
+    if (a.source === b.source) return (a.rank || 1e9) - (b.rank || 1e9);
+    return 0;
+  };
+  items.sort((a, b) => distKey(a) - distKey(b) || withinTie(a, b));
+  // ② 同距离内交错输出（发售在前、上架在后，逐条交替；数量不等时把多出的接在后面）
+  {
+    const buckets = new Map();
+    for (const x of items) {
+      const k = distKey(x);
+      if (!buckets.has(k)) buckets.set(k, { up: [], li: [] });
+      buckets.get(k)[isListed(x) ? "li" : "up"].push(x);
+    }
+    const woven = [];
+    for (const k of Array.from(buckets.keys()).sort((a, b) => a - b)) {
+      const { up, li } = buckets.get(k);
+      for (let i = 0; i < Math.max(up.length, li.length); i++) {
+        if (i < up.length) woven.push(up[i]);
+        if (i < li.length) woven.push(li[i]);
+      }
+    }
+    items.splice(0, items.length, ...woven);
+  }
 
   // ── 🆕 2026-09-30：「vs 基准词」共测（未发售条目优先，且**先于雷达**）──
   // 为什么放在**截断之前**：此刻 items 里含该页面拉到的**全部**未发售条目（Steam 最多 100 条），
