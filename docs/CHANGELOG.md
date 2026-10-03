@@ -1193,6 +1193,33 @@ iOS 整体靠前，于是「4 条已上架」整块压在「1 天后」前面，
 **代价（如实说）**：机器要开机 + 已登录；`JUDGE_API_KEY` 没配则 LLM 终审跳过；Wayback 兜底在本机不可用；
 公网看板要自己走 `publish:local` + Access（默认没有公网入口 = 最私密）。
 
+### 28. 本地运行的可观测与静默：零窗口启动器 + 看板自启 + 停止脚本（2026-10-03）
+
+**用户四问**：① 本地服务器（看板）会开机自动运行吗？② 多久执行一次？③ 之前那个本地计划任务能不能关？④ 现在的计划任务能不能不跳窗口、默默在后台跑？
+
+**先查清事实再动手**（附实测）：`Get-ScheduledTask` 里只剩 `RadarCollect`（`RadarBloxSnapshot` 转本地那天已 Unregister）；
+任务启动的 node 进程 `MainWindowHandle = 0`；而**用户看到的那个窗口是 `cmd.exe`（标题 `cmd.exe`）**——
+即 `start-dashboard.cmd`（看板），不是计划任务。
+
+| 改动 | 内容 |
+|---|---|
+| 🆕 `tools/run-hidden.vbs` | 零窗口启动器：任务动作改成 `wscript.exe run-hidden.vbs "<node.exe>" <日志名> <脚本> [参数]`。`wscript.exe` 是 GUI 子系统程序，**从不创建控制台**，再用 `sh.Run(cmd, 0, False)` 隐藏拉起子进程 → 连"闪一下"都不会有。参数 `<日志名>` 仍然交给 `run-logged.mjs` 落盘 |
+| `RadarCollect` 重注册 | 动作换成上面的 wscript 链（触发/设置不变：每小时 :20 · ExecutionTimeLimit 1h · StartWhenAvailable · IgnoreNew） |
+| 🆕 `tools/dashboard-stop.ps1` + `stop-dashboard.cmd` | 看板没窗口 ⇒ 不能用"关窗口"停它。按**命令行含 `serve.mjs`** 精确匹配停止，不误杀 `collect.mjs`。🛑 ps1 保持**纯 ASCII**：Windows PowerShell 5.1 读无 BOM 的 ps1 会按 ANSI 解 → 中文注释会变乱码并直接解析失败（第一次就是踩了这个，报 `The string is missing the terminator`） |
+| 🆕 启动文件夹 `radar-dashboard.vbs` | 登录后自动起看板（无窗口）。`-AtLogOn` 的任务注册被拒（`0x80070005`，需管理员）→ 改用启动文件夹（普通权限即可）；删除该文件即取消自启 |
+
+**验收（都实跑过）**
+
+```
+任务动作：C:\Windows\System32\wscript.exe "...\tools\run-hidden.vbs" "<node.exe>" collect src\collect.mjs
+零窗口链 : wscript → run-hidden.vbs → run-logged.mjs → doctor → logs/doctor.log 正常生成
+看板自启 : 跑启动文件夹里的 vbs → HTTP 200；当时 4 个 node 进程 MainWindowHandle 全为 0（无窗口）
+停止脚本 : stopped dashboard pid 7012 / 14244（采集任务的 6564 / 36228 未受影响）
+```
+
+**遗留取舍（如实记）**：静默 = 没有窗口可关，所以必须记住 `stop-dashboard.cmd`；
+排错时若想看见实时输出，把任务动作临时改回 `node.exe …run-logged.mjs`，或直接双击 `start-dashboard.cmd`。
+
 ---
 
 ## 相关文档
