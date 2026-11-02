@@ -175,7 +175,7 @@ function dataReport() {
   // ① 产物新鲜度
   console.log("");
   console.log("  产物新鲜度（采集每小时一轮；本地只有跑过 collect 才会更新）");
-  const freshFiles = [["trends.json", 3], ["games.json", 6], ["watchlist.json", 6], ["keywords.json", 6], ["history.json", 6]];
+  const freshFiles = [["trends.json", 3], ["games.json", 6], ["watchlist.json", 6], ["keywords.json", 6], ["history.json", 6], ["ai-radar.json", 12]];
   for (const [f, maxH] of freshFiles) {
     const doc = readData(f);
     const h = hoursAgo(doc && doc.updated);

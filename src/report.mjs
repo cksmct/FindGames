@@ -23,6 +23,9 @@ const padL = (s, n) => String(s).padStart(n).slice(0, n);
 const trends = readJson(dataPath(cfg, "trends.json"));
 const games = readJson(dataPath(cfg, "games.json"));
 const pool = readJson(dataPath(cfg, "keywords.json"));
+// 🆕 2026-10-10 门禁留痕：把「判定是游戏、却被地区 / 低量闸挡掉」的词如实报出来 ——
+//   这类漏网原先完全无声，只能靠人工回忆发现（Lagos Life 事故：7 条词全被挡，一条痕迹都没有）。
+const gate = readJson(dataPath(cfg, ".gate-rejects.json"));
 
 /** 历史是分片的：首片 + history-pN.json，必须全部读进来 */
 function loadAllHistory() {
@@ -52,6 +55,17 @@ console.log("\n=== 关键词雷达 · 快照 ===");
 console.log(`更新于 ${trends.updated}  (${relTime(trends.updated)})`);
 console.log(`地区 ${Object.keys(trends.items || {}).length} 个 · 热搜 ${rows.length} 条 · 留档 ${historyItems.length} 条 · 新游戏 ${games?.items?.length || 0} 个 · 词池 ${pool?.total || 0} 个`);
 console.log(`噪音 ${rows.filter((r) => r.noise).length} 条 · 命中监控词 ${rows.filter((r) => r.watch?.length).length} 条`);
+
+// 🆕 2026-10-10 门禁留痕摘要（#3）：这些词「通过了像游戏的判定、却被准入闸丢掉」，
+//   报告里必须显式给出，否则只有人工回忆能发现漏网。
+if (gate && Array.isArray(gate.items) && gate.items.length) {
+  const top = gate.items.slice().sort((a, b) => (b.vol || 0) - (a.vol || 0)).slice(0, 12);
+  console.log("\n── 🚧 门禁留痕 · 「是游戏却被地区 / 低量闸挡掉」TOP12（滚动 7 天，共 " + gate.items.length + " 条）──");
+  top.forEach((x, i) => {
+    console.log("  " + padL(i + 1, 2) + ". " + pad(x.q, 40) + " " + pad(geoName(x.geo), 7) + " " + padL(fmtVol(x.vol), 6) + "  " + x.reason);
+  });
+  console.log("  提示：若里面有真游戏 → 地区加进 config.json 的 games.extraGeos / 人工加分走 feedback.boost");
+}
 
 function table(title, list, extraCol = null) {
   console.log(`\n── ${title} ──`);

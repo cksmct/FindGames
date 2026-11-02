@@ -28,12 +28,18 @@
 </header>
 
 <nav id="tabs">
-  <button data-tab="hot" class="on">🔥 实时热词</button>
-  <button data-tab="hist">🗓 7 天留档</button>
-  <button data-tab="pick">🎯 建站推荐</button>
+  <button data-tab="pick" class="on">🎯 建站推荐</button>
   <button data-tab="watch">🚀 潜伏列表</button>
-  <button data-tab="games">🎮 新游戏雷达</button>
-  <button data-tab="pool">🔑 关键词池</button>
+  <button data-tab="ai">🤖 AI &amp; 工具新词</button>
+  <button data-tab="hot">🔥 实时热词</button>
+  <details class="nav-more" id="nav-more">
+    <summary>📦 词库与留档 ▾</summary>
+    <div class="nav-more-menu">
+      <button data-tab="games">🎮 新游流水线（近90天）</button>
+      <button data-tab="pool">🔑 关键词池</button>
+      <button data-tab="hist">🗓 7 天留档</button>
+    </div>
+  </details>
 </nav>
 
 <main>
@@ -51,7 +57,7 @@
     </div>
   </section>
 
-  <section id="panel-hot">
+  <section id="panel-hot" hidden>
     <p class="hint">Google Trends 实时「上升热搜」，按国家聚合。点击行可展开该词带出的相关搜索词。</p>
     <div id="hot-table"></div>
   </section>
@@ -62,6 +68,12 @@
   </section>
 
   <section id="panel-games" hidden>
+    <div class="fbar subview-bar">
+      <span class="group">
+        <button type="button" data-goto-tab="pick">🌟 精选建站推荐（可做性决策）</button>
+        <button type="button" class="on" data-goto-tab="games">📡 全部新游流水线（近 90 天新发现）</button>
+      </span>
+    </div>
     <p class="hint">识别到的是<b>新游戏名（作品本体）</b>，不是攻略词。曲线是该游戏<b>被发现时点</b>的 7 天搜索热度快照（相对值 0-100）。
       想找可做页面的攻略词（xxx codes / tier list 之类），请去<b>「关键词池」</b>。<br />
       ⚠️ 每张卡的曲线是<b>按该词自己峰值归一化</b>的（峰值恒 100），所以<b>卡片之间不能比高低</b> ——
@@ -80,6 +92,7 @@
         <button data-gsrc="itch" data-label="itch.io">itch.io</button>
         <button data-gsrc="poki" data-label="Poki">Poki</button>
         <button data-gsrc="crazygames" data-label="CrazyGames">CrazyGames</button>
+        <button data-gsrc="sitemap" data-label="攻略站Sitemap">攻略站Sitemap</button>
         <button data-gsrc="other" data-label="热搜/其他">热搜/其他</button>
       </span>
     </div>
@@ -94,7 +107,13 @@
     <div id="game-cards"></div>
   </section>
 
-  <section id="panel-pick" hidden>
+  <section id="panel-pick">
+    <div class="fbar subview-bar">
+      <span class="group">
+        <button type="button" class="on" data-goto-tab="pick">🌟 精选建站推荐（可做性决策）</button>
+        <button type="button" data-goto-tab="games">📡 全部新游流水线（近 90 天新发现）</button>
+      </span>
+    </div>
     <p class="hint">按<b>建站可做性</b>排序：<b>需求规模</b>（访问量／在线人数，越大越好）
       ＋ <b>内容面</b>（能做的页面数）＋ <b>新鲜度</b>（距上线多久，越老越难挤）
       ，再乘 <b>竞争</b>（分高 = 竞争低；优先用人工 SERP 核查，其次用上线时长推断，都没有则标「竞争未测」）。
@@ -121,6 +140,7 @@
         <button data-gsrc="itch" data-label="itch.io">itch.io</button>
         <button data-gsrc="poki" data-label="Poki">Poki</button>
         <button data-gsrc="crazygames" data-label="CrazyGames">CrazyGames</button>
+        <button data-gsrc="sitemap" data-label="攻略站Sitemap">攻略站Sitemap</button>
         <button data-gsrc="other" data-label="热搜/其他">热搜/其他</button>
       </span>
       <span class="group">
@@ -153,9 +173,9 @@
     <details class="rules" id="rules-watch"><summary>📖 潜伏评分怎么算（三来源各用可测维度 + 分档）</summary><div id="rules-watch-body" class="rules-body"></div></details>
     <div class="fbar">
       <span class="group" id="watch-sort">
-        <button data-wsort="date" class="on">⏱ 最近发售</button>
+        <button data-wsort="assess" class="on">🎯 机会优先</button>
+        <button data-wsort="date">⏱ 最近发售</button>
         <button data-wsort="window">🪟 窗口优先</button>
-        <button data-wsort="assess">🎯 潜伏评分</button>
         <button data-wsort="cmp">⚖️ vs GPTs</button>
         <button data-wsort="heat">🔥 热度</button>
         <button data-wsort="name">🔤 名称</button>
@@ -184,6 +204,38 @@
       <span class="meta" id="pool-meta"></span>
     </div>
     <div id="pool-table"></div>
+  </section>
+  <section id="panel-ai" hidden>
+    <p class="hint">来自合入的 <b>new-term-radar（AI &amp; 工具新词雷达）</b>引擎：在 AI 新模型、GitHub 爆发仓库、Product Hunt、Show HN、OpenRouter 刚冒头当天抓取新名字及用户实际会搜的变体（🎬 视频 &gt; 🎙 语音 &gt; 🖼 图片 付费意愿排序）。配置 <code>AISA_API_KEY</code> 后自动解锁通用需求词决策表与首页竞争分析。</p>
+    <div class="fbar" id="ai-bar">
+      <span class="group" id="ai-src">
+        <button data-aisrc="all" class="on">全部信号</button>
+        <button data-aisrc="breakout">🔥 GitHub 爆发</button>
+        <button data-aisrc="producthunt">🚀 Product Hunt</button>
+        <button data-aisrc="show hn">🟠 Show HN</button>
+        <button data-aisrc="openrouter">🧠 OpenRouter 新模型</button>
+        <button data-aisrc="other">📡 其它信源</button>
+      </span>
+      <input id="ai-search" type="search" placeholder="筛选 AI 新词 / 仓库 / 简介…" />
+      <button id="ai-csv" class="ghost">导出 CSV</button>
+      <span class="meta" id="ai-meta"></span>
+    </div>
+    <div class="fbar" id="ai-bar2">
+      <span class="group" id="ai-cat">
+        <button data-aicat="all" class="on">全部赛道</button>
+        <button data-aicat="ai">🤖 AI模型/Agent</button>
+        <button data-aicat="media">🎬 音视频/图像</button>
+        <button data-aicat="tool">🛠 开发/效率工具</button>
+        <button data-aicat="game">🎮 游戏/模拟器</button>
+      </span>
+      <span class="group" id="ai-sort">
+        <button data-aisort="default" class="on">🔥 综合优先</button>
+        <button data-aisort="newest">⏱ 源头最新上架</button>
+        <button data-aisort="velocity">⚡ 涨星/热度最快</button>
+        <button data-aisort="dotcom">🟢 .com未注册优先</button>
+      </span>
+    </div>
+    <div id="ai-content"></div>
   </section>
 </main>
 

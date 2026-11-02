@@ -17,6 +17,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { log, sleep, iso, readJson, writeJson, dataPath } from "./util.mjs";
+import { fetchGameSitemaps } from "./game-sitemaps.mjs";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 const STEAM = "https://store.steampowered.com";
@@ -205,6 +206,7 @@ export async function collectSourceCandidates(cfg) {
   if (on("itch")) jobs.push(["itch", () => fetchItch(cfg)]);
   if (on("poki")) jobs.push(["poki", () => fetchPoki(cfg)]);
   if (on("crazygames")) jobs.push(["crazygames", () => fetchCrazyGames(cfg)]);
+  if (on("sitemaps")) jobs.push(["sitemaps", () => fetchGameSitemaps(cfg)]);
   const out = [];
   for (const [label, fn] of jobs) {
     try {

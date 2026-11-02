@@ -20,7 +20,7 @@
  * 迷你图上把基准线按 0.1× 缩比画出来，小词才有可见形状。两个数都如实标注口径。
  */
 import { dataPath, readJson, writeJson, iso, log, sleep } from "./util.mjs";
-import { fetchCompareGroup } from "./interest.mjs";
+import { fetchCompareGroup, buildCompareQuery, analyzeCompareCurve, hasStrongGameToken } from "./interest.mjs";
 
 export const WL_CMP_VERSION = 1;
 
@@ -77,7 +77,14 @@ export function attachCompare(items, cache) {
   for (const it of items || []) {
     if (!it || !it.name) continue;
     const rec = cache.items[keyOf(it.name)];
-    if (rec) { if (!rec.name) rec.name = String(it.name); it.cmp = rec; n++; }
+    if (rec) {
+      if (!rec.name) rec.name = String(it.name);
+      const col = analyzeCompareCurve(rec, it);
+      rec.collision = col.collision;
+      rec.collisionReason = col.reason || "";
+      it.cmp = rec;
+      n++;
+    }
   }
   return n;
 }
@@ -137,48 +144,49 @@ export async function enrichWatchlistCompare(cfg, session, items, opts = {}) {
   const todo = pool.filter((it) => needsCompare(it, cache, c, now));
   out.eligible = todo.length;
   todo.sort(cmpPriority);
-  const picked = todo.slice(0, maxPerRun);
+  const pickedRaw = todo.slice(0, maxPerRun);
+  // 专有词根与泛词分批隔离，防止泛词大词把同组其它候选挤压取整为 0
+  const picked = pickedRaw.filter((x) => hasStrongGameToken(x.name))
+    .concat(pickedRaw.filter((x) => !hasStrongGameToken(x.name)));
   out.skipped = todo.length - picked.length;
   const size = Math.max(1, Math.min(4, c.batch || 4));
   const gapMs = c.gapMs == null ? 2500 : c.gapMs;
 
-  /**
-   * 测一组（≤4 个候选 + 1 个基准词 = Trends 上限 5）。
-   * 🛑 一个词被 Trends 直接拒绝（HTTP 400）**不能连坐整组**：实测
-   *    `Character House -Desktop Companion-` 单独请求也是 400（与我们无关，是 Google 侧不接受该查询），
-   *    而它会让同组另外 3 个正常游戏一起变成「未测」（实测第一次全量：8 条失败里 4 条就是这么来的）。
-   *    → 400 时**拆半重试**；拆到单个数仍 400 → 如实标「不可测（Trends 拒绝该查询）」，30 天内不再重试。
-   *    → 429 / 超时等**不写缓存**（限流 ≠ 没有需求），留给下一轮。
-   */
   async function measure(group) {
     if (!group || !group.length) return true;
     const names = group.map((x) => String(x.name).trim());
+    const queries = group.map((x) => buildCompareQuery(x.name, "game"));
     out.batches++;
     try {
-      const d = await fetchCompareGroup(session, names.concat(c.baseline), geo, {
+      const d = await fetchCompareGroup(session, queries.concat(c.baseline), geo, {
         timeframe: (cfg.games && cfg.games.timeframe) || "now 7-d",
         sampleEveryHours: (cfg.games && cfg.games.sampleEveryHours) || 4,
       });
       const baseSeries = d.seriesByTerm[c.baseline] || [];
       const basePeak = peakOf(baseSeries);
-      const groupPeak = Math.max.apply(null, [basePeak].concat(names.map((n) => peakOf(d.seriesByTerm[n] || []))));
+      const groupPeak = Math.max.apply(null, [basePeak].concat(queries.map((q) => peakOf(d.seriesByTerm[q] || []))));
       const parts = [];
-      for (const it of group) {
+      for (let idx = 0; idx < group.length; idx++) {
+        const it = group[idx];
         const name = String(it.name).trim();
-        const s = d.seriesByTerm[name] || [];
+        const qUsed = queries[idx];
+        const s = d.seriesByTerm[qUsed] || [];
         const termPeak = peakOf(s);
         const ratioPeak = basePeak > 0 ? Number((termPeak / basePeak).toFixed(3)) : null;
         const ratioAvg = avgOf(baseSeries) > 0 ? Number((avgOf(s) / avgOf(baseSeries)).toFixed(3)) : null;
         const rec = {
-          name, at: iso(), with: c.baseline, geo, refScale: c.refScale,
+          name, queryUsed: qUsed, at: iso(), with: c.baseline, geo, refScale: c.refScale,
           termPeak, basePeak, groupPeak, points: s.length,
           ratioPeak, ratioAvg,
           ratioVsRef: ratioPeak == null ? null : Number((ratioPeak / c.refScale).toFixed(2)),
-          termHasData: d.hasDataByTerm[name] === undefined ? null : d.hasDataByTerm[name],
+          termHasData: d.hasDataByTerm[qUsed] === undefined ? null : d.hasDataByTerm[qUsed],
           baseHasData: d.hasDataByTerm[c.baseline] === undefined ? null : d.hasDataByTerm[c.baseline],
           note: basePeak > 0 ? "" : "基准词在本组尺度上取整为 0（量级差太大）→ 比值不可测",
           series: s, baseSeries,
         };
+        const col = analyzeCompareCurve(rec, it);
+        rec.collision = col.collision;
+        rec.collisionReason = col.reason || "";
         cache.items[keyOf(name)] = rec;
         it.cmp = rec;
         out.ok++;

@@ -24,7 +24,12 @@
 import { dataPath, readJson, writeJson, iso, log, sleep, retry, keepStatsPrev } from "./util.mjs";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
-const HDR = { "user-agent": UA, "accept-language": "en-US", accept: "application/json" };
+const HDR = {
+  "user-agent": UA,
+  "accept-language": "en-US",
+  accept: "application/json",
+  cookie: "birthtime=0; mature_content=1; lastagecheckage=1-January-1990; wants_mature_content=1",
+};
 const STEAM = "https://store.steampowered.com";
 
 const DEFAULTS = {
@@ -60,7 +65,9 @@ async function getJson(url, label, opts = {}) {
     if (r.status === 404 && ok404) return null;
     if (r.status === 429) throw new Error("429 限流");
     if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.json();
+    const txt = await r.text();
+    if (txt.trim().startsWith("<")) throw new Error("Steam 返回了 HTML 页面而非 JSON");
+    return JSON.parse(txt);
   }, { retries, base: 1500, label });
 }
 
@@ -89,7 +96,7 @@ export async function fetchSteamStats(appid, { gapMs = 0 } = {}) {
 
   // ① 详情：发售日 / 价格 / 类型 / 是否未发售
   try {
-    const j = await getJson(`${STEAM}/api/appdetails?appids=${appid}&cc=us&l=english&filters=basic,developers,genres,price_overview,release_date`, `appdetails/${appid}`);
+    const j = await getJson(`${STEAM}/api/appdetails?appids=${appid}&cc=us&l=english&filters=basic,developers,genres,price_overview,release_date,recommendations`, `appdetails/${appid}`);
     const d = j?.[appid]?.data || j?.[String(appid)]?.data;
     if (d) {
       out.name = d.name || null;
@@ -106,17 +113,23 @@ export async function fetchSteamStats(appid, { gapMs = 0 } = {}) {
 
   await sleep(gapMs);
 
-  // ② 评价：条数 + 好评率（num_reviews 恒为 0，必须用 total_*）
+  // ② 评价：条数 + 好评率（Steam /appreviews/ 已 302 跳转首页，改用官方 /appreviewhistogram/ 聚合）
   try {
-    const j = await getJson(`${STEAM}/appreviews/${appid}?json=1&language=all&purchase_type=all&num_per_page=0`, `appreviews/${appid}`);
-    const q = j?.query_summary || {};
-    const up = q.total_positive ?? null;
-    const down = q.total_negative ?? null;
-    out.reviews = q.total_reviews ?? null;
-    out.upVotes = up;
-    out.downVotes = down;
-    out.reviewDesc = q.review_score_desc || null;
-    out.approval = (up != null && down != null && up + down > 0) ? Number(((up / (up + down)) * 100).toFixed(1)) : null;
+    const j = await getJson(`${STEAM}/appreviewhistogram/${appid}?l=english`, `appreviewhistogram/${appid}`);
+    const res = j?.results || {};
+    const rows = (Array.isArray(res.rollups) && res.rollups.length) ? res.rollups : (Array.isArray(res.recent) ? res.recent : []);
+    if (rows.length > 0) {
+      const up = rows.reduce((a, x) => a + (Number(x.recommendations_up) || 0), 0);
+      const down = rows.reduce((a, x) => a + (Number(x.recommendations_down) || 0), 0);
+      const total = up + down;
+      out.reviews = total;
+      out.upVotes = up;
+      out.downVotes = down;
+      out.approval = total > 0 ? Number(((up / total) * 100).toFixed(1)) : null;
+    } else if (out.comingSoon) {
+      out.reviews = 0;
+      out.approval = null;
+    }
   } catch (e) {
     out.error = (out.error ? out.error + " · " : "") + "appreviews " + e.message;
   }

@@ -27,7 +27,7 @@ import { pushQueue } from "./queue.mjs";
 // 潜伏评分第五维「竞争饱和度」用的单条 SERP 核查（与建站推荐共用同一份实现 + 同一份缓存）
 import { checkOneSerp, isCurrentSerpRecord, deriveComp, SERP_CACHE_VERSION } from "./serp.mjs";
 import { enrichSteamStats } from "./steam.mjs";
-import { fetchInterest, hypeRatio } from "./interest.mjs";
+import { fetchInterest, hypeRatio, analyzeCompareCurve } from "./interest.mjs";
 import { enrichWatchlistCompare } from "./watchlist-compare.mjs";
 
 const STEAM = "https://store.steampowered.com";
@@ -755,7 +755,7 @@ export async function buildWatchlist(cfg, session) {
           //    lookup 给出的未来日期是**带确切发售日的新潜伏来源**（零新增请求），
           //    与 Steam / Roblox 的"还有几天发售"同一口径进清单（正数 releaseInDays）。
           const preorder = daysSince < 0;
-          if (!preorder && daysSince > (mob.maxAgeDays || 45)) { iosStat.tooOld++; continue; }
+          if (!preorder && daysSince > Math.min(mob.maxAgeDays || 7, 7)) { iosStat.tooOld++; continue; }
           const key = String(it.name).toLowerCase();
           if (seenName.has(key)) continue;
           if (iosStat.kept >= (mob.maxItems || 40)) break;   // 别让手机端条目把整份清单挤出局
@@ -964,9 +964,50 @@ export async function buildWatchlist(cfg, session) {
   //   Roblox 条目在构建时就评过了（it.assess 已存在）→ 跳过。故意不 catch：评分器出错要立刻暴露。
   let scoredSteam = 0, scoredIos = 0;
   for (const it of items) {
-    if (it.assess) continue;
-    if (it.source === "steam") { it.assess = scoreUpcomingSteam(it); scoredSteam++; continue; }
-    if (it.source === "appstore") { it.assess = scoreUpcomingAppStore(it); scoredIos++; }
+    if (!it.assess) {
+      if (it.source === "steam") { it.assess = scoreUpcomingSteam(it); scoredSteam++; }
+      else if (it.source === "appstore") { it.assess = scoreUpcomingAppStore(it); scoredIos++; }
+    }
+    // 将 vs GPTs 真实搜索热度正式纳入潜伏评分（奖优罚劣，排除泛词撞名与单点噪点）
+    if (it.assess && it.assess.score != null && it.cmp) {
+      const col = analyzeCompareCurve(it.cmp, it);
+      it.cmp.collision = col.collision;
+      it.cmp.collisionReason = col.reason || "";
+      if (col.status === "real" && it.cmp.ratioPeak != null && it.cmp.ratioPeak >= 0.05) {
+        const rp = it.cmp.ratioPeak;
+        const bonus = rp >= 1.0 ? 10 : rp >= 0.3 ? 7 : rp >= 0.1 ? 4 : 2;
+        it.assess.score = Math.min(98, it.assess.score + bonus);
+        it.assess.reasons.push("🔥 Google 真实搜索已起量（" + rp + "× GPTs）→ 潜伏评分 +" + bonus);
+        if (it.assess.score >= 70 && it.assess.band && it.assess.band.k === "watch" && it.window !== "too-late") {
+          it.assess.band = { k: "go", t: "值得潜伏" };
+        }
+      } else if (col.status === "no_data") {
+        // Google 未报告该词（连最低搜索门槛都没达到）
+        if (it.releaseInDays != null && it.releaseInDays >= 0 && it.releaseInDays <= 21) {
+          it.assess.score = Math.min(64, Math.max(30, it.assess.score - 18));
+          if (it.assess.band && it.assess.band.k === "go") {
+            it.assess.band = { k: "watch", t: "观察（临发售0搜索）" };
+          }
+          it.assess.reasons.push("⚠️ 距发售仅 " + it.releaseInDays + " 天但 Google 未报告任何搜索量（0× GPTs）→ 扣 18 分并封顶 64（宣发未破圈）");
+        } else {
+          it.assess.score = Math.min(74, Math.max(35, it.assess.score - 8));
+          it.assess.reasons.push("⚠️ Google 暂未报告搜索量（0× GPTs）→ 潜伏分上限 74（排在有真实搜索量的标的之后）");
+        }
+      } else if (col.status === "rounded_zero" && it.releaseInDays != null && it.releaseInDays >= 0 && it.releaseInDays <= 14) {
+        it.assess.score = Math.min(68, Math.max(35, it.assess.score - 10));
+        if (it.assess.band && it.assess.band.k === "go") {
+          it.assess.band = { k: "watch", t: "观察（搜索量微弱）" };
+        }
+        it.assess.reasons.push("⚠️ 距发售 " + it.releaseInDays + " 天但搜索峰值低于整数刻度（0× GPTs）→ 封顶 68");
+      } else if (col.status === "generic_collision") {
+        it.assess.reasons.push("⚠️ GPTs 对比触发泛词撞名（" + col.reason + "）→ 不计入搜索加分");
+        if (it.releaseInDays != null && it.releaseInDays <= 14 && it.assess.score > 72) {
+          it.assess.score = 72;
+        }
+      } else if (col.status === "single_spike") {
+        it.assess.reasons.push("⚠️ GPTs 对比仅单点采样脉冲（7天仅1个时段非零）→ 不计入搜索加分");
+      }
+    }
   }
   if (scoredSteam || scoredIos) {
     notes.push("潜伏评分已覆盖三来源：Steam " + scoredSteam + " 条（愿望单序位 / 发售窗口 / 可玩信号 / 官方热度 / 日期精确度 / 竞争）· " +

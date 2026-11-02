@@ -37,6 +37,8 @@ import { enrichMobileStats } from "./lib/mobile.mjs";
 import { enrichSerpComp, SERP_RULES } from "./lib/serp.mjs";
 import { pushQueue, peekQueue, dropQueue, loadQueue } from "./lib/queue.mjs";
 import { buildWatchlist } from "./lib/watchlist.mjs";
+import { verifyEntities } from "./lib/entity.mjs";
+import { runAiRadar } from "./lib/ai-radar.mjs";
 
 const t0 = Date.now();
 const args = parseArgs();
@@ -51,6 +53,7 @@ if (args["max-curves"]) cfg.games.maxCurvesPerRun = Number(args["max-curves"]);
 if (args["no-sources"]) cfg.games.sources = { roblox: false, steam: false, appstore: false, googleplay: false, itch: false, poki: false, crazygames: false };
 if (args["no-watchlist"]) cfg.watchlist = { ...(cfg.watchlist || {}), enabled: false };
 if (args["only-watchlist"]) cfg._onlyWatchlist = true;
+if (args["only-ai"]) { await runAiRadar(cfg, { force: true }); process.exit(0); }
 // 🆕 2026-09-30：潜伏共测的一次性全量入口（--wl-cmp-max 200 一次铺满；缺省按 watchlist.compare.maxPerRun 逐轮增量补齐）
 if (args["wl-cmp-max"] != null) cfg._wlCmpMax = Number(args["wl-cmp-max"]);
 // 把浏览器里另存的 BloxInformer 页面直接喂进来（无视保鲜期检查，因为是你刚存的）
@@ -289,6 +292,33 @@ function curvePriority(g) {
 }
 
   const prefGeos = new Set(cfg.games.geos || []);
+  // 🆕 2026-10-10（Lagos Life 事故）：**准入地区**与**曲线取数偏好**原先共用 games.geos 这一个数组
+  //   → 只在 NG / ZA / KE / PK / BD / IN / PH / SG / MY 这些**英语优先市场**热起来的英文新游
+  //     被整条 continue 掉，连游戏雷达都进不了（实测：lagos life game website 峰值 5000、cats[6]，
+  //     7 条 lagos 词里 6 条 geo=NG）。现在把「额外地区」单独列出来，**且只放行游戏类 + 有量级**的候选 ——
+  //     避免把那些地区的体育 / 娱乐热词一起灌进来。
+  const extraGeos = new Set(cfg.games.extraGeos || []);
+  const extraMinVol = cfg.games.extraGeoMinVol == null ? 1000 : cfg.games.extraGeoMinVol;
+  const admitGeo = (it) => {
+    if (prefGeos.has(it.geo)) return "pref";
+    if (!extraGeos.has(it.geo)) return "";
+    if ((it.vol || 0) < extraMinVol) return "";
+    if (!(it.cats || []).includes(6)) return "";   // 只放行 Google 归为 Games(6) 的词
+    return "extra";
+  };
+  // 🆕 2026-10-10 门禁留痕：**静默 continue 是这次漏掉 Lagos Life 的根因之一** ——
+  //   「判定函数说是游戏」却被地区闸 / 低量闸丢掉，且不留任何痕迹，事后只能靠人工回忆发现漏网。
+  //   这里把这类候选落盘到 data/.gate-rejects.json（滚动 7 天），供人工复盘。
+  const gateFile = dataPath(cfg, ".gate-rejects.json");
+  const gateRejects = [];
+  const gateReject = (it, gc, vol, why) => {
+    gateRejects.push({
+      at: iso(), q: it.q, geo: it.geo, vol: vol == null ? (it.vol || 0) : vol,
+      weight: gc == null ? 0 : gc.weight,
+      reason: why || (gc && gc.reason) || "",
+      cats: it.cats || [],
+    });
+  };
   // 🆕 英文闸：默认开。`latinOnly` 拦不住西/德/法/葡/土 —— 它们都是拉丁字母（见 detect.mjs 的 NON_EN_* 段）
   const englishOnly = cfg.games.englishOnly !== false;
   // 🆕 2026-09-25 准入地区闸 = `prefGeos`（config 里本来就是英语区：US/GB/CA/AU/NZ/IE）。
@@ -299,20 +329,61 @@ function curvePriority(g) {
   // 默认只收拉丁字母名（做英文站的推荐配置）；config 里显式写 false 才放开
   const latinOnly = cfg.games.latinOnly !== false;
 
-  // 候选：来自本轮热搜
-  // 同一个游戏常常同时出现在多个国家的榜单上，必须按游戏名去重，
-  // 否则会给同一个游戏重复取多次曲线（白白多耗配额、更容易被限流）
   const candMap = new Map();
   // 分层门槛：低量区必须有多重识别信号
   const lowBelow = cfg.games.strongSignal?.belowVol ?? 1000;
   const lowMinWeight = cfg.games.strongSignal?.minWeight ?? 3;
 
   const excludeAAA = cfg.games.excludeAAA === true;
+  // 🆕 2026-10-10 **热搜候选的实体名归一化**（Lagos Life 事故的另一半）：
+  //   「lagos life game website」/「lagos life games」/「lagos life simulator game」… 在库里是
+  //   **同一款游戏的 N 条记录**（各烧一份曲线配额），而且竞争判据 isDedicatedSite 比的是
+  //   「域名是否含游戏名 slug」—— 长尾名 lagoslifegamewebsite 跟 lagoslife.xyz / lagoslifeapp.com
+  //   全匹配不上 → dedicated = 0 → 「假空位」→ 直接判「值得做」并冲到榜首。
+  //   做法（**只用证据，不做盲目截断**）：若某个**更短的前缀**本身就是一份被观测到的热词
+  //   （本轮 fresh 或 7 天留档里出现过），就以它为实体名；找不到更短前缀就原样保留
+  //   （「japanese ramen simulator」没有「japanese ramen」这份词 → 不动，绝不把真游戏名截短）。
+  const observedTerms = new Set();
+  for (const x of hist.items) if (x && x.q) observedTerms.add(String(x.q).toLowerCase().trim());
+  for (const x of fresh) if (x && x.q) observedTerms.add(String(x.q).toLowerCase().trim());
+  function entityNameOf(q, cats) {
+    const s = String(q || "").trim();
+    const parts = s.split(/\s+/);
+    if (parts.length < 3) return s;
+    for (let k = 2; k < parts.length; k++) {
+      const cand = parts.slice(0, k).join(" ");
+      if (!observedTerms.has(cand.toLowerCase())) continue;
+      // 归一化后的名字必须**仍然像一个游戏**（沿用原词的 Google 分类判定），否则宁可不归一
+      if (!gameCandidate({ q: cand, cats: cats || [] }, { latinOnly, excludeAAA, englishOnly, trendTerm: true }).ok) continue;
+      return cand;
+    }
+    return s;
+  }
+  // 存量归一（幂等）：老条目里也有长尾名 → 竞争 slug 永远算不准。只在**目标名没被占用**时改名
+  // （不合并、不丢数据）；被占用就先并存，等留存策略自然清退。
+  {
+    let renamed = 0;
+    for (const g of Array.from(known.values())) {
+      if (g.src) continue;                       // 只归一热搜型条目（目录里的名字是官方名，别动）
+      const canon = entityNameOf(g.name, g.cats);
+      if (canon === g.name) continue;
+      const ck = canon.toLowerCase();
+      if (known.has(ck)) continue;
+      known.delete(String(g.name).toLowerCase());
+      g.kw = g.name;
+      g.name = canon;
+      known.set(ck, g);
+      renamed++;
+    }
+    if (renamed) log("dim", "  实体名归一（存量）：改名 " + renamed + " 条 —— 长尾词归到更短的实体名，竞争 slug 才判得准");
+  }
+
+  // 候选：来自本轮热搜
+  // 同一个游戏常常同时出现在多个国家的榜单上，必须按游戏名去重，
+  // 否则会给同一个游戏重复取多次曲线（白白多耗配额、更容易被限流）
 
   for (const it of fresh) {
     if (it.noise) continue;
-    // 🛑 准入地区闸：只在非英语区热的词直接跳过（省下的曲线配额给英语区）
-    if (!prefGeos.has(it.geo)) continue;
     // 你的明确判断优先于任何启发式规则：feedback.block 里的词直接不进雷达
     if (feedbackVerdict(it.q, cfg.feedback) === "block") continue;
     const vol = it.vol || 0;
@@ -326,12 +397,21 @@ function curvePriority(g) {
     const growthPeak = Math.max(it.growth == null ? 0 : it.growth, peakG);
     const gc = gameCandidate(it, { latinOnly, excludeAAA, englishOnly, trendTerm: true });
     if (!gc.ok) continue;
+    // 🛑 准入地区闸（含 2026-10-10 的扩展准入）：只在**非英语优先市场**热的词跳过
+    //    —— 省下的曲线配额给英语区。判据见 admitGeo；被挡掉的「像游戏」的词会留痕（见 gateRejects）。
+    if (!admitGeo(it)) { gateReject(it, gc, volPeak); continue; }
     // 低量区（刚冒头的新游戏就在这里）只放行"强信号"候选：
     // 实测 32 个 vol<1000 的候选里，权重≥3 的全是真游戏；
     // 而人名类噪音（bill skarsgård / don lee / truls möregårdh）全部落在权重=2。
     // 所以"权重"比"搜索量"更能区分"早期真游戏"和"低量噪音"。
-    if (vol < lowBelow && gc.weight < lowMinWeight) continue;
-    const key = it.q.toLowerCase();
+    if (vol < lowBelow && gc.weight < lowMinWeight) {
+      gateReject(it, gc, volPeak, "量级 " + volPeak + " 低于 " + lowBelow + " 且识别权重 " + gc.weight + " 低于 " + lowMinWeight);
+      continue;
+    }
+    // 🆕 2026-10-10 实体名归一：同一款游戏的多个长尾词归到同一个实体名（否则 5 条记录各烧一份曲线配额，
+    //   而且竞争 slug 判不准）。体量仍取**原词**的 7 天峰值（量在那条词上），只有「名字」被归一。
+    const canon = entityNameOf(it.q, it.cats);
+    const key = canon.toLowerCase();
     const cur = known.get(key);
     // 曲线与「攻略词」必须分别判新鲜度。
     // 只看 chart_at 会出现这个坑：曲线刚取过但当时还没写词（或当时取词失败），
@@ -344,6 +424,8 @@ function curvePriority(g) {
     if (chartFresh && relatedFresh) continue; // 两者都新，本轮跳过
     const cand = {
       ...it,
+      q: canon,
+      ...(canon === it.q ? {} : { kw: it.q }),
       vol: volPeak,
       volRound: volRound,
       growth: growthPeak,
@@ -532,7 +614,29 @@ function curvePriority(g) {
     log("dim", `  补测池（库内无曲线，按可做性排序）：${backPool.length} 条 → 本轮进候选 ${Math.min(backCap, backPool.length)} 条`);
   }
 
-  const cands = Array.from(candMap.values());
+  // 门禁留痕落盘（滚动 7 天；同一个词只留最近一次）
+  if (gateRejects.length) {
+    const prevG = readJson(gateFile, { items: [] }) || { items: [] };
+    const nowMsG = Date.now();
+    const seenG = new Map();
+    for (const x of [...(prevG.items || []), ...gateRejects]) {
+      if (!x || !x.at) continue;
+      if (nowMsG - new Date(x.at).getTime() > 7 * 86400_000) continue;
+      seenG.set((x.geo + "|" + x.q).toLowerCase(), x);
+    }
+    const itemsG = Array.from(seenG.values()).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 3000);
+    writeJson(gateFile, { updated: iso(), items: itemsG }, true);
+    log("dim", "  门禁留痕：本轮被地区 / 低量闸挡掉的「像游戏」的词 " + gateRejects.length + " 个 → data/.gate-rejects.json（滚动 7 天，共 " + itemsG.length + " 条）");
+  }
+
+  const candsRaw = Array.from(candMap.values());
+  const entRes = await verifyEntities(candsRaw, cfg, Array.from(known.values()));
+  const cands = entRes.kept;
+  const kgVerdicts = entRes.verdicts;
+  if (entRes.stats.mode === "on" && (entRes.stats.checked || entRes.stats.vetoed || entRes.stats.games)) {
+    log("info", `知识图谱核验：新查 ${entRes.stats.checked} · 缓存 ${entRes.stats.cached} · 确认游戏 ${entRes.stats.games} · 剔除非游戏实体 ${entRes.stats.vetoed}`);
+    for (const d of entRes.dropped.slice(0, 8)) log("dim", `    ✕ ${d.q}  [KG:${d.kgType}]`);
+  }
 
   // ── LLM 终审 ──
   // 必须放在"取曲线"之前：曲线接口限流最严、配额最贵，不能浪费在非游戏上。
@@ -618,7 +722,10 @@ function curvePriority(g) {
   const rlStop = cfg.games.rateLimitStop ?? 2;
   let consecutive429 = 0;
   for (const c of todo) {
-    const geo = prefGeos.has(c.geo) ? c.geo : (cfg.games.geos || ["US"])[0];
+    // 🆕 2026-10-10：**不再把非白名单地区的词回退到 US 取曲线** ——
+    //   实测 Lagos Life：词只在 NG 有量，回退到 US 取到的是一条与该词无关的曲线（甚至取不到
+    //   → hasCurve=false → 二次丢弃）。既然它是在 c.geo 热起来的，就在 c.geo 取。
+    const geo = c.geo || (cfg.games.geos || ["US"])[0];
     const key = c.q.toLowerCase();
     const prev = known.get(key);
     const needRelated = !!c.needRelated; // 已由候选筛选阶段判定
@@ -701,7 +808,7 @@ function curvePriority(g) {
     // （无曲线时 curve 为 null，必须都做空值保护）
     const nameTokens = tokensOf(c.q);
     const rising = ((curve && curve.rising) || []).filter((w) => relevantTo(w, nameTokens)).slice(0, maxWords);
-    const top = ((curve && curve.top) || []).slice(0, maxWords);
+    const top = ((curve && curve.top) || []).filter((w) => relevantTo(w, nameTokens)).slice(0, maxWords);
     // 优先收「上升」词，不足再用「最热门」词补齐 ——
     // 实测很多词只有 top、rising 是空的（如 wordle hints / xbox game pass）
     const words = [];
@@ -829,7 +936,11 @@ function curvePriority(g) {
     // 🆕 准入地区闸也要落到存量（含热搜型存量）：只在非英语区热的词同样清掉。
     //    为什么放在来源型放行之前：来源型条目的 geos 就是我们的取数地区（US），天然通过；
     //    这条真正拦的是"热搜型存量"（实测 52 条：FR/CL/BR/VN/DE…）。
-    if (!g.src && !(g.geos || []).some((q) => prefGeos.has(q))) return false;
+    // 存量也要用**同一套准入判据**，否则新放行的地区条目一入库就被下一轮重筛清掉
+    const geoAdmitted = (g.geos || []).some((q) => prefGeos.has(q)) ||
+      ((g.geos || []).some((q) => extraGeos.has(q)) && (g.cats || []).includes(6) &&
+        ((g.scoreParts && g.scoreParts.vol) || 0) >= extraMinVol);
+    if (!g.src && !geoAdmitted) return false;
     // 来源型条目（Roblox 榜单 / Steam 商店）是目录里的作品本体，不套"热搜游戏识别"规则 ——
     // 否则 "Mall" / "Cars" / "Find" 这类原名会被噪音 / 泛化词规则误杀
     if (g.src) return true;
@@ -839,6 +950,9 @@ function curvePriority(g) {
     if (noiseLabel(g.name, cats)) return false;
     // LLM 终审否决过的同样要清掉，否则它进了库就永远留着（同一个坑的第二遍）
     if (verdicts.get(String(g.name).toLowerCase().trim())?.game === false) return false;
+    const kgV = kgVerdicts.get(String(g.name).toLowerCase().trim());
+    if (kgV && kgV.type) g.kgType = kgV.type;
+    if (kgV && kgV.veto) return false;
     // 你的反馈同样能清存量：把词加进 feedback.block，下一轮它就从列表里消失
     if (feedbackVerdict(g.name, cfg.feedback) === "block") return false;
     return gameCandidate({ q: g.name, cats }, { latinOnly, excludeAAA, englishOnly, trendTerm: !g.src }).ok;
@@ -1075,4 +1189,11 @@ writeState(cfg, {
   lastFailures: failures,
 });
 
+if (!args["no-ai"] && !cfg._onlyGames && !cfg._onlyWatchlist) {
+  try {
+    await runAiRadar(cfg, { force: Boolean(args["force-ai"]) });
+  } catch (e) {
+    log("warn", `AI 雷达调度异常（不影响主流程）：${e.message}`);
+  }
+}
 log("ok", `全部完成，用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);

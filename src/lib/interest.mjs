@@ -194,6 +194,79 @@ export async function fetchCompareGroup(session, terms, geo, opts = {}) {
 const peakOf = (a) => (a && a.length ? Math.max(...a) : 0);
 const avgOf = (a) => (a && a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
+const GAME_TOKEN_RE = /\b(simulator|tycoon|rpg|mmorpg|online|remastered|remake|edition|chronicles|quest|craft|blox|survivors|tactics|defense|idle|protocol|deluxe|vr|playtest|prologue|chapter|wars|warfare|fantasy|dragon|dungeon|knight|knights|zombie|zombies|bizarre|mecha|cyber|pixel|rogue|roguelike|mahjong|solitaire|minesweeper|reversi|cribbage|belote|chess|manager|empire|empires|frontiers|odyssey|origins|legends|saga|tales|arknights|castlevania|subnautica|godzilla|warhammer|pokemon|digimon|persona|elden|souls|melvor|archeage|rell|vox|punk)\b/i;
+
+export function hasStrongGameToken(name) {
+  const s = String(name || "").trim();
+  if (!s) return false;
+  if (GAME_TOKEN_RE.test(s)) return true;
+  if (/\b[A-Za-z]+\s+(\d{1,2}|II|III|IV|V|VI|VII|VIII|IX|X)\b/.test(s)) return true;
+  if (s.includes(":") && s.split(/\s+/).length >= 3) return true;
+  return false;
+}
+
+export function buildCompareQuery(name, kind = "game") {
+  const raw = String(name || "").replace(/[+\[\]"]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  if (kind === "game") {
+    if (hasStrongGameToken(raw)) return raw;
+    if (/\bgame\b/i.test(raw)) return raw;
+    return raw + " game";
+  }
+  if (kind === "ai") {
+    if (/\b(ai|gpt|llm|mcp|agent|cli|sdk|chat|bot|model|diffusion|voice|ocr|tts|rag)\b/i.test(raw)) return raw;
+    if (raw.split(/\s+/).length === 1 && raw.length <= 10) return raw + " ai";
+    return raw;
+  }
+  return raw;
+}
+
+export function analyzeCompareCurve(cmp, item = null) {
+  if (!cmp || !Array.isArray(cmp.series) || !cmp.series.length) {
+    return { status: "unmeasured", collision: null, reason: "" };
+  }
+  const s = cmp.series;
+  const max = peakOf(s);
+  if (max <= 0) {
+    return {
+      status: (cmp.termHasData === false || cmp.hasData === false) ? "no_data" : "rounded_zero",
+      collision: null,
+      reason: "",
+    };
+  }
+  const min = Math.min(...s);
+  const avg = avgOf(s);
+  const nz = s.filter((v) => v > 0).length;
+  const minMax = min / max;
+  const avgMax = avg / max;
+  const nzRatio = nz / s.length;
+  const name = String(cmp.name || (item && (item.name || item.term)) || "");
+  const queryUsed = String(cmp.queryUsed || cmp.query || "");
+  const alreadyDisambiguated = /\b(game|ai|roblox|steam)\b/i.test(queryUsed) && queryUsed.toLowerCase() !== name.toLowerCase();
+  const strongToken = hasStrongGameToken(name) || alreadyDisambiguated;
+  const members = Math.max(
+    (item && item.community && item.community.discordMembers) || 0,
+    (item && item.community && item.community.groupMembers) || 0
+  );
+  const playing = (item && item.stats && item.stats.playing) || (item && item.players) || 0;
+  const visits = (item && item.stats && item.stats.visits) || 0;
+  const hasHugeLiveTraffic = playing >= 2000 || visits >= 5e7 || members >= 50000;
+
+  if (/[+\[\]]/.test(name) && !alreadyDisambiguated && nzRatio >= 0.4) {
+    return { status: "generic_collision", collision: "generic", reason: "标题含特殊符号(+/[])触发宽泛匹配" };
+  }
+  if (minMax >= 0.12 && nzRatio >= 0.80 && !strongToken && !hasHugeLiveTraffic) {
+    return { status: "generic_collision", collision: "generic", reason: "7天无零值高底噪(日常大词撞名)" };
+  }
+  if (nzRatio >= 0.50 && (avgMax >= 0.24 || (cmp.ratioPeak || 0) >= 0.5) && !strongToken && !hasHugeLiveTraffic) {
+    return { status: "generic_collision", collision: "generic", reason: "全周持续高频但无专有游戏词根(日常词组撞名)" };
+  }
+  if (nz <= 1 && s.length >= 20) {
+    return { status: "single_spike", collision: "single_spike", reason: "7天仅1个采样点非零(单点采样噪点)" };
+  }
+  return { status: "real", collision: null, reason: "", minMax, avgMax, nz, len: s.length, nzRatio };
+}
+
 /**
  * **小基准刻度**（2026-09-25 新增）：候选 + 小量级参照词放进**同一次** Trends 请求，
  * 回答「这个小游戏到底有没有可行情」—— 与 GPTs 共测**并行**的「绝对需求地板」（参照 gimkit / blooket）。
@@ -384,42 +457,60 @@ export async function enrichCompare(items, session, cfg) {
     if (it.cmp && it.cmp.at && now - new Date(it.cmp.at).getTime() < ttl) { out.cached++; continue; }
     todo.push(it);
   }
-  todo.sort((a, b) => (b.score || 0) - (a.score || 0));
-  const picked = pickFairShare(todo, c.maxPerRun || 40);
+  // 优先测有 SERP 竞争空位（建站推荐候选）的条目，再按分数降序
+  todo.sort((a, b) => {
+    const sa = a.serp && a.serp.open >= 3 ? 1 : 0;
+    const sb = b.serp && b.serp.open >= 3 ? 1 : 0;
+    if (sb !== sa) return sb - sa;
+    return (b.score || 0) - (a.score || 0);
+  });
+  const pickedRaw = pickFairShare(todo, c.maxPerRun || 40);
+  // 专有游戏词根与泛词分开分批，防止一个撞名大词把同组其它正常新游压扁为 0
+  const picked = pickedRaw.filter((x) => hasStrongGameToken(x.name))
+    .concat(pickedRaw.filter((x) => !hasStrongGameToken(x.name)));
   out.skipped = todo.length - picked.length;
   out.eligible = todo.length + out.cached;
 
   const size = Math.max(1, Math.min(4, c.batch || 4));                // 4 个候选 + 基准 = 5（Trends 上限）
   for (let i = 0; i < picked.length; i += size) {
     const group = picked.slice(i, i + size);
-    const names = group.map((x) => String(x.name).trim());
+    const queries = group.map((x) => buildCompareQuery(x.name, "game"));
     const geo = group[0].chart_geo || geoDefault;
     out.batches++;
     try {
-      const d = await fetchCompareGroup(session, names.concat(base), geo, {
+      const d = await fetchCompareGroup(session, queries.concat(base), geo, {
         timeframe: g.timeframe || "now 7-d",
         sampleEveryHours: g.sampleEveryHours || 4,
       });
       const baseSeries = d.seriesByTerm[base] || [];
       const basePeak = peakOf(baseSeries);
       const baseAvg = avgOf(baseSeries);
-      const groupPeak = Math.max(basePeak, ...names.map((n) => peakOf(d.seriesByTerm[n] || [])));
+      const groupPeak = Math.max(basePeak, ...queries.map((q) => peakOf(d.seriesByTerm[q] || [])));
       const parts = [];
-      for (const it of group) {
-        const s = d.seriesByTerm[String(it.name).trim()] || [];
+      for (let idx = 0; idx < group.length; idx++) {
+        const it = group[idx];
+        const qUsed = queries[idx];
+        const s = d.seriesByTerm[qUsed] || [];
         const termPeak = peakOf(s);
         const termAvg = avgOf(s);
-        it.cmp = {
-          at: iso(), with: base, geo,
+        const ratioPeak = basePeak > 0 ? Number((termPeak / basePeak).toFixed(3)) : null;
+        const ratioAvg = baseAvg > 0 ? Number((termAvg / baseAvg).toFixed(3)) : null;
+        const rec = {
+          name: String(it.name).trim(),
+          queryUsed: qUsed,
+          at: iso(), with: base, geo, refScale: 0.1,
           termPeak, basePeak, groupPeak, points: s.length,
-          // 峰值比 / 周均比：**两者都留**——新词常是"一次尖峰 + 平时为 0"，只报一个会误导
-          ratioPeak: basePeak > 0 ? Number((termPeak / basePeak).toFixed(3)) : null,
-          ratioAvg: baseAvg > 0 ? Number((termAvg / baseAvg).toFixed(3)) : null,
-          // 这个词在本组共享尺度上到底有没有可报告的量（Google 的 hasData）
-          termHasData: d.hasDataByTerm[String(it.name).trim()] ?? null,
-          // 基准整列被取整成 0 = 量级差太大 → 比值不可测（如实标，不编数）
+          ratioPeak,
+          ratioAvg,
+          ratioVsRef: ratioPeak == null ? null : Number((ratioPeak / 0.1).toFixed(2)),
+          termHasData: d.hasDataByTerm[qUsed] ?? null,
           note: basePeak > 0 ? "" : "基准词在本组尺度上取整为 0（量级差太大）→ 比值不可测",
+          series: s, baseSeries,
         };
+        const col = analyzeCompareCurve(rec, it);
+        rec.collision = col.collision;
+        rec.collisionReason = col.reason || "";
+        it.cmp = rec;
         out.ok++;
         parts.push((it.cmp.ratioPeak == null ? "不可测" : it.cmp.ratioPeak + "×") + " " + it.name);
       }

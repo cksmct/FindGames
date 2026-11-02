@@ -94,10 +94,10 @@
 
   // ── 状态 ──
   var state = {
-    tab: "hot", geo: "ALL", cat: "all", vol: 0, growth: 0,
+    tab: "pick", geo: "ALL", cat: "all", vol: 0, growth: 0,
     noise: false, watch: false, q: "", rowsShown: 200, poolQ: "", gameSort: "first", pick: "all", pickSort: "verdict", pickQ: "",
     gsrc: "all",
-    watchSort: "date", watchSrc: "all", watchQ: "", watchTba: false,
+    watchSort: "assess", watchSrc: "all", watchQ: "", watchTba: false, aiSrc: "all", aiCat: "all", aiSort: "default", aiQ: "",
   };
   var trends = null, history = null, games = null, pool = null, poolIndex = null, watch = null;
   var CATS = {}, GEOS = [];
@@ -112,6 +112,7 @@
     var bits = [];
     if (FRESH.games) bits.push("雷达 " + rel(FRESH.games));
     if (FRESH.watch) bits.push("潜伏 " + rel(FRESH.watch));
+    if (FRESH.ai) bits.push("AI " + rel(FRESH.ai));
     el.textContent = bits.length ? " · " + bits.join(" · ") : "";
   }
   // ── 🆕 2026-10-03 自动刷新：从书签打开就够了，页面自己跟上新数据（用户口径）──
@@ -213,6 +214,40 @@
     if (!pool) return "";
     return " · 共测覆盖 " + done + "/" + pool + "（" + Math.round((done / pool) * 100) + "%，按分数排队 · 每轮 40 条）";
   }
+  var CLIENT_GAME_TOKEN_RE = /\b(simulator|tycoon|rpg|mmorpg|online|remastered|remake|edition|chronicles|quest|craft|blox|survivors|tactics|defense|idle|protocol|deluxe|vr|playtest|prologue|chapter|wars|warfare|fantasy|dragon|dungeon|knight|knights|zombie|zombies|bizarre|mecha|cyber|pixel|rogue|roguelike|mahjong|solitaire|minesweeper|reversi|cribbage|belote|chess|manager|empire|empires|frontiers|odyssey|origins|legends|saga|tales|arknights|castlevania|subnautica|godzilla|warhammer|pokemon|digimon|persona|elden|souls|melvor|archeage|rell|vox|punk)\b/i;
+  function hasStrongGameTokenClient(name) {
+    var s = String(name || "").trim();
+    if (!s) return false;
+    if (CLIENT_GAME_TOKEN_RE.test(s)) return true;
+    if (/\b[A-Za-z]+\s+(\d{1,2}|II|III|IV|V|VI|VII|VIII|IX|X)\b/.test(s)) return true;
+    if (s.indexOf(":") >= 0 && s.split(/\s+/).length >= 3) return true;
+    return false;
+  }
+  function analyzeCmpClient(c, item) {
+    if (!c) return { collision: null, reason: "" };
+    if (c.collision) return { collision: c.collision, reason: c.collisionReason || "" };
+    var s = c.series || [];
+    if (!s.length) return { collision: null, reason: "" };
+    var max = Math.max.apply(null, s);
+    if (max <= 0) return { collision: null, reason: "" };
+    var min = Math.min.apply(null, s);
+    var avg = s.reduce(function (a, b) { return a + b; }, 0) / s.length;
+    var nz = s.filter(function (v) { return v > 0; }).length;
+    var minMax = min / max, avgMax = avg / max, nzRatio = nz / s.length;
+    var name = String(c.name || (item && (item.name || item.term)) || "");
+    var qUsed = String(c.queryUsed || "");
+    var disamb = /\b(game|ai|roblox|steam)\b/i.test(qUsed) && qUsed.toLowerCase() !== name.toLowerCase();
+    var strong = hasStrongGameTokenClient(name) || disamb;
+    var playing = (item && item.stats && item.stats.playing) || (item && item.players) || 0;
+    var visits = (item && item.stats && item.stats.visits) || 0;
+    var members = Math.max((item && item.community && item.community.discordMembers) || 0, (item && item.community && item.community.groupMembers) || 0);
+    var bigLive = playing >= 2000 || visits >= 5e7 || members >= 50000;
+    if (/[+\[\]]/.test(name) && !disamb && nzRatio >= 0.4) return { collision: "generic", reason: "标题含特殊符号(+/[])触发宽泛匹配" };
+    if (minMax >= 0.12 && nzRatio >= 0.80 && !strong && !bigLive) return { collision: "generic", reason: "7天无零值高底噪(日常大词撞名)" };
+    if (nzRatio >= 0.50 && (avgMax >= 0.24 || (c.ratioPeak || 0) >= 0.5) && !strong && !bigLive) return { collision: "generic", reason: "全周持续高频但无专有游戏词根(日常词组撞名)" };
+    if (nz <= 1 && s.length >= 20) return { collision: "single_spike", reason: "7天仅1个采样点非零(单点采样噪点)" };
+    return { collision: null, reason: "" };
+  }
   function cmpTier(x) {
     if (x == null) return null;
     if (x === 0) return { k: "below", t: "低于锚点（不作否决）" };
@@ -228,16 +263,26 @@
       return '<div class="gmeta dim" title="共测：把候选与「' + esc(COMPARE) + '」放进同一次 Trends 请求后比峰值。' +
         '本轮还没测到它（有界限速，覆盖是渐进的）">相对 ' + esc(COMPARE) + '：未测</div>';
     }
+    var col = analyzeCmpClient(c, g);
     var tt = cmpTier(c.ratioPeak);
+    var zero = c.termPeak === 0 || c.ratioPeak === 0;
+    var why = zero
+      ? (c.termHasData === false ? "Google 未报告该词（7天零搜索）" : "被整数刻度取整（<0.5%同组峰值）")
+      : col.collision === "generic"
+        ? "⚠️ 疑似泛词撞名（" + col.reason + "）"
+        : col.collision === "single_spike"
+          ? "⚠️ 单点采样噪点（仅1时段非零）"
+          : tt.t;
     var tip = "峰值 " + c.ratioPeak + "× · 周均 " + (c.ratioAvg == null ? "—" : c.ratioAvg + "×") +
-      "（" + String(c.at || "").slice(0, 10) + " 测）\n同一次 Trends 请求里的共享 0~100 整数刻度 → 低端精度粗" +
-      "（±1 单位 ≈ ±100%），请只看分档\n0 不代表「没需求」：可能只是这 7 天没有可报告数据（已凉）或被取整" +
-      " → 不作为否决依据";
-    // 🆕 2026-09-29：0 有两种来源，别混为一谈 —— `termHasData: false` = Google 自己没报告该词（多半已凉）；
-    //   否则是「有数据、但比值小到整数刻度显示不出来」。两者都**不作否决**（旧实测：0 里两类混在一起）。
-    var why = c.termHasData === false ? "Google 未报告该词（多半已凉 · 不作否决）" : tt.t;
-    return '<div class="gmeta dim" title="' + esc(tip) + '">相对 ' + esc(COMPARE) + '：' + esc(c.ratioPeak + "×") +
-      " · " + esc(why) + "</div>";
+      (c.queryUsed ? " · 查询词：「" + c.queryUsed + "」" : "") +
+      "（" + String(c.at || "").slice(0, 10) + " 测）\n同一次 Trends 请求里的共享 0~100 整数刻度" +
+      (col.collision ? "\n⚠️ 碰撞检测：" + col.reason : "");
+    var dualChart = (c.series && c.series.length > 1 && c.baseSeries && c.baseSeries.length > 1)
+      ? '<div style="margin-top:4px;">' + sparkCompare(c.series, c.baseSeries, c.refScale || 0.1) + "</div>"
+      : "";
+    var cls = zero ? "wk-cmp z" : col.collision ? "wk-cmp warn" : tt.k === "t4" ? "wk-cmp hi" : "wk-cmp";
+    return '<div class="gmeta cmp-box" title="' + esc(tip) + '"><span class="' + cls + '">📊 相对 ' + esc(COMPARE) + "：<b>" + esc(c.ratioPeak + "×") +
+      '</b> <i class="dim">' + esc(why) + "</i></span>" + dualChart + "</div>";
   }
   var COMPARE = "";
   // 链接里 geo 的缺省值（config.json 的 trendsDefaultGeo），用于"全部地区"视图
@@ -476,7 +521,7 @@
   var SRC_LABEL = {
     roblox: "Roblox", steam: "Steam",
     appstore: "iOS", googleplay: "Android",
-    itch: "itch.io", poki: "Poki", crazygames: "CrazyGames",
+    itch: "itch.io", poki: "Poki", crazygames: "CrazyGames", sitemap: "攻略站Sitemap",
   };
   function srcLink(g) {
     var label = SRC_LABEL[g.src] || g.src;
@@ -496,7 +541,7 @@
   var GSRC_LABEL = {
     all: "全部平台", roblox: "Roblox", steam: "Steam",
     appstore: "iOS", googleplay: "Android", itch: "itch.io", poki: "Poki",
-    crazygames: "CrazyGames", other: "热搜/其他",
+    crazygames: "CrazyGames", sitemap: "攻略站Sitemap", other: "热搜/其他",
   };
   /** 归一化来源键：认得的六个平台照原样，其余（含热搜候选的空 src）都归 `other` */
   function gsrcKey(g) {
@@ -539,7 +584,7 @@
   //     #games/roblox  → 新游戏雷达 · 只看 Roblox
   //     #pick/appstore → 建站推荐 · 只看 iOS
   //     #games         → 新游戏雷达 · 全部平台
-  var HASH_TABS = ["hot", "hist", "pick", "watch", "games", "pool"];
+  var HASH_TABS = ["hot", "hist", "pick", "watch", "games", "pool", "ai"];
   function syncHash() {
     if (state.tab !== "games" && state.tab !== "pick") return;
     var want = "#" + state.tab + (state.gsrc === "all" ? "" : "/" + state.gsrc);
@@ -563,7 +608,15 @@
     var el = $("game-cards");
     if (!games) { el.innerHTML = '<p class="empty">加载中…</p>'; return; }
     // 🎮 先按平台过滤，再排序切片 —— 否则 Roblox 的几十条会把其它平台全挤下去
-    var sorted = (games.items || []).filter(gsrcMatch).sort(GAME_SORTS[state.gameSort] || GAME_SORTS.first);
+    var sorted = (games.items || []).filter(function (g) {
+      if (!gsrcMatch(g)) return false;
+      var c = (g.stats && g.stats.created) || g.srcCreated;
+      if (c) {
+        var ageD = (Date.now() - new Date(c).getTime()) / 864e5;
+        if (isFinite(ageD) && ageD > 90) return false;
+      }
+      return true;
+    }).sort(GAME_SORTS[state.gameSort] || GAME_SORTS.first);
     var items = sorted.slice(0, state.rowsShown);
     var meta = $("game-meta");
     if (meta) meta.textContent = "共 " + sorted.length + " 个 · 平台：" + (GSRC_LABEL[state.gsrc] || "全部平台") +
@@ -679,7 +732,7 @@
    *   线上 ≤7 天的新条目占大头，一律给满会让“早发现的死游戏”靠加分挤进推荐。
    * 🛑 它仍是加分项：在乘数之后相加，不参与加权平均，也不改变硬否决（发现太晚 / 需求地板 / 通用媒体垄断）。
    */
-  var LEAD_BONUS_MAX = 25;
+  var LEAD_BONUS_MAX = 8;
   function leadDemandFactor(demand) {
     if (demand == null) return 0.5;
     if (demand >= 80) return 1;
@@ -835,10 +888,13 @@
     var rbx = [1e5, 1e6, 1e7, 1e8].map(function (v) { return fmtCount(v) + "=" + Math.round(demandScore(v, "roblox")); });
     var stm = [100, 1000, 5000].map(function (v) { return fmtCount(v) + "≈" + Math.round(demandScore(v, "steam")); });
     var mob = [100, 1e4, 1e6].map(function (v) { return fmtCount(v) + "=" + Math.round(demandScore(v, "mobile")); });
-    return "三套锚点，绝不混用 —— Roblox：终身访问量（" + rbx.join(" · ") +
+    // 🆕 2026-10-10 第四套锚点：热搜搜索量（**只有三个平台计数都拿不到时**才用它兜底）
+    var hot = [1e3, 1e4, 1e5, 1e6].map(function (v) { return fmtCount(v) + "/天=" + Math.round(hotDemandScore(v)); });
+    return "四套锚点，绝不混用 —— Roblox：终身访问量（" + rbx.join(" · ") +
       "）；Steam：当前在线（" + stm.join(" · ") +
       "，缺失退回评价数时锚点未换算，大作会被低估）；iOS/Android：评分人数（" + mob.join(" · ") +
-      "，装机量不公开，这是唯一代理）";
+      "，装机量不公开，这是唯一代理）；🆕 热搜搜索量（**只有上面三个都拿不到时**才兜底，自建站发行的网页游戏走这条）：7 天峰值（" +
+      hot.join(" · ") + "），尺子与「从零起飞」同一把（gpt = 1 万/天）";
   }
 
   /**
@@ -854,6 +910,39 @@
     if (kind === "steam") return clamp01((Math.log10(v) / 3.7) * 100);
     if (kind === "mobile") return clamp01(((Math.log10(v) - 2) / 4) * 100);
     return clamp01((Math.log10(v) - 5) * 33);
+  }
+  /**
+   * 🆕 2026-10-10 **热搜需求（无平台计数条目的需求兜底）** —— Lagos Life 事故的另一半。
+   *
+   * 为什么需要：demandScore 只读**平台官方计数**（Roblox 终身访问 / Steam 当前在线 / 手游评分人数）。
+   *   自建域名发行的网页游戏（lagoslife.app 这类）三个计数**一个都没有** → 需求规模恒为「未测」
+   *   → 缺的 20 分权重按中性 50 计入 → 分数天花板被压到 ~75，卡片上还常驻一个「未测」。
+   *   而它们的需求其实**测得到**：热搜搜索量就在 scoreParts.vol（7 天峰值，与雷达分同源）。
+   *
+   * 锚点（**启动假设**，与项目既有的 GPTs 尺子同源：gpt = 10,000/天，见 detect.mjs 的 GPTS_BUCKET
+   *   与「从零起飞」的 0.1×GPTs = 1,000/天 门槛 —— 这套尺子已在 CHANGELOG 校准过，不另造一套）：
+   *   1,000/天（0.1×GPTs，刚够「有量级」）→ 20 · 1 万（1×GPTs）→ 55 · 10 万 → 90 · ≥100 万 → 100
+   *   < 1,000 按 log 线性落到 0（低了就是低了，不额外惩罚）。
+   * 🛑 与「小基准刻度」（baseline）分工：那是**同尺度对比**（测「比不比得过最小参照词」），
+   *   这里是**绝对量级**（回答「有多少人在搜」）—— 两者互不参与对方的分档。
+   */
+  function hotDemandScore(vol) {
+    if (vol == null || vol <= 0) return null;
+    var anchors = [[1e3, 20], [1e4, 55], [1e5, 90], [1e6, 100]];
+    if (vol >= anchors[anchors.length - 1][0]) return 100;
+    if (vol < anchors[0][0]) return clamp01((Math.log10(Math.max(vol, 1)) / 3) * anchors[0][1]);
+    for (var i = 0; i < anchors.length - 1; i++) {
+      if (vol > anchors[i + 1][0]) continue;
+      var lo = Math.log10(anchors[i][0]), hi = Math.log10(anchors[i + 1][0]);
+      var t = (Math.log10(vol) - lo) / (hi - lo);
+      return clamp01(anchors[i][1] + t * (anchors[i + 1][1] - anchors[i][1]));
+    }
+    return 100;
+  }
+  /** 该条目的「热搜需求」：**只在平台计数拿不到时**才用（有官方计数时官方口径优先，绝不叠加、也不取最大） */
+  function hotDemandOf(g) {
+    if (platformOf(g.stats) !== "none") return null;
+    return hotDemandScore(g.scoreParts && g.scoreParts.vol);
   }
   /** 平台判定：`stats.platform` 是唯一事实源（手机端由 mobile.mjs 写入 ios/android） */
   function platformOf(st) {
@@ -943,15 +1032,69 @@
    * 实测事故：条目 `Roblox` 的前十里 `roblox.com`（官方页）含游戏名 slug → 被判成 1 个专用站
    * → 「通用媒体已垄断」硬否失效（那条要求 dedicated === 0）→ 竞争 75 分 → 87 分排推荐第一。
    */
-  function serpDerived(sc) {
+  var GENERAL_MEDIA_CLIENT = {
+    "gamespot.com":1, "gamerant.com":1, "ign.com":1, "pcgamer.com":1, "fandom.com":1, "progameguides.com":1,
+    "pocketgamer.com":1, "destructoid.com":1, "beebom.com":1, "tryhardguides.com":1, "rockpapershotgun.com":1,
+    "polygon.com":1, "kotaku.com":1, "eurogamer.net":1, "vg247.com":1, "dexerto.com":1, "sportskeeda.com":1,
+    "screenrant.com":1, "thegamer.com":1, "dualshockers.com":1, "game8.co":1, "xmodhub.com":1, "wemod.com":1,
+    "nexusmods.com":1, "unknowncheats.me":1, "cheats.co":1, "cheatbook.de":1, "miraheze.org":1, "cdkeysforgames.com":1,
+    "novocoupons.com":1, "checkcharm.com":1, "easygametips.com":1, "urgametips.com":1, "gamestratwiki.com":1,
+    "wikitactics.com":1, "magicgameworld.com":1, "gamewatcher.com":1, "chaptercheats.com":1, "obbydrop.com":1,
+    "kodegg.com":1, "creatorexchange.io":1, "playstationlifestyle.net":1, "bloxinformer.com":1, "reddit.com":1
+  };
+  var SERP_STOP_CLIENT = { "the":1,"of":1,"a":1,"an":1,"in":1,"on":1,"to":1,"for":1,"and":1,"or":1,"at":1,"by":1,"from":1,"with":1,"is":1,"my":1,"your":1 };
+  var SERP_GENERIC_CLIENT = {
+    "simulator":1,"tycoon":1,"game":1,"games":1,"online":1,"remastered":1,"remake":1,"edition":1,"chronicles":1,"legends":1,
+    "origins":1,"odyssey":1,"survivors":1,"defense":1,"strategy":1,"adventure":1,"adventures":1,"mystery":1,"stories":1,
+    "story":1,"world":1,"worlds":1,"island":1,"kingdom":1,"empire":1,"empires":1,"planet":1,"project":1,"protocol":1,
+    "manager":1,"dungeon":1,"dragon":1,"knights":1,"knight":1,"warfare":1,"hunters":1,"hunter":1,"racing":1,"football":1,
+    "college":1,"hockey":1,"shadow":1,"shadows":1,"fantasy":1,"eternal":1,"infinite":1,"ultimate":1,"deluxe":1,"complete":1
+  };
+  function isDedicatedHostClient(site, name, ownList) {
+    var s = String(site || "").toLowerCase().replace(/^www\./, "");
+    if (!s || GENERAL_MEDIA_CLIENT[s]) return false;
+    if (ownList && ownList.indexOf(s) >= 0) return false;
+    var g = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (g.length < 4) return false;
+    var hostSlug = s.split(".")[0].replace(/[^a-z0-9]+/g, "");
+    if (s.replace(/[^a-z0-9]+/g, "").indexOf(g) >= 0 || hostSlug.indexOf(g) >= 0) return true;
+    var tokens = String(name || "").toLowerCase().replace(/[^a-z0-9\s]+/g, " ").split(/\s+/).filter(Boolean);
+    var contentTokens = tokens.filter(function (t) { return !SERP_STOP_CLIENT[t]; });
+    if (contentTokens.length >= 2) {
+      var noStop = contentTokens.join("");
+      if (noStop.length >= 5 && hostSlug.indexOf(noStop) >= 0) return true;
+      var tail2 = contentTokens.slice(-2).join("");
+      if (tail2.length >= 6 && hostSlug.indexOf(tail2) >= 0) return true;
+    }
+    for (var i = 0; i < contentTokens.length; i++) {
+      var t = contentTokens[i];
+      if (t.length >= 7 && !SERP_GENERIC_CLIENT[t] && hostSlug.indexOf(t) >= 0) return true;
+    }
+    return false;
+  }
+  function serpDerived(sc, gName) {
     if (!sc) return null;
     var own = serpPlatformOwn();
     var dedRaw = sc.dedicatedHosts || [];
-    var ded = [], excl = [];
-    for (var i = 0; i < dedRaw.length; i++) (own.indexOf(dedRaw[i]) >= 0 ? excl : ded).push(dedRaw[i]);
-    var n = dedRaw.length ? ded.length : (sc.dedicated == null ? null : sc.dedicated);
+    var allHosts = sc.hosts || [];
+    var dedMap = {}, ded = [], excl = [];
+    for (var i = 0; i < dedRaw.length; i++) {
+      var h = dedRaw[i];
+      if (own.indexOf(h) >= 0) excl.push(h);
+      else if (!dedMap[h]) { dedMap[h] = 1; ded.push(h); }
+    }
+    if (gName && allHosts.length) {
+      for (var j = 0; j < allHosts.length; j++) {
+        var hj = allHosts[j];
+        if (!dedMap[hj] && own.indexOf(hj) < 0 && isDedicatedHostClient(hj, gName, own)) {
+          dedMap[hj] = 1;
+          ded.push(hj);
+        }
+      }
+    }
+    var n = (dedRaw.length || ded.length) ? ded.length : (sc.dedicated == null ? null : sc.dedicated);
     return {
-      domains: sc.domains == null ? (sc.hosts || []).length : sc.domains,
+      domains: sc.domains == null ? allHosts.length : sc.domains,
       dedicated: n, dedicatedHosts: ded, ownExcluded: excl,
       open: n == null ? null : serpBandOf(n),
     };
@@ -981,7 +1124,7 @@
     //    ① 结构版本：`dedicated` 缺失 = v1 记录（open 按"前十独立域名总数"分档）→ 与新口径不可比，当未测；
     //    ② 平台自指域名：用**原始事实**（hosts / dedicatedHosts）重算，把 roblox.com 这类官方页从"专用站"里剔掉。
     //    只做①不做②的话，条目 `Roblox` 仍会靠 roblox.com 拿 75 分、还绕过「通用媒体已垄断」硬否 → 排推荐第一。
-    var d = serpDerived(sc);
+    var d = serpDerived(sc, g.name);
     if (sc && d && d.open != null && sc.at && (Date.now() - new Date(sc.at).getTime()) / 86400000 <= SERP_STALE_DAYS) {
       return {
         score: openScore(d.open), source: "serp",
@@ -1104,8 +1247,12 @@
       demandKind = "roblox";
     }
     var leadScore = discoveryLeadScore(leadDays, ageDays);
+    // 🆕 2026-10-10：平台计数缺失时用**热搜量级**兜底（见 hotDemandScore 的注释）——
+    //   否则 lagoslife.app 这类自建站网页游戏的需求规模永远是「未测」。
+    var demandVal = demandScore(demandRaw, demandKind);
+    if (demandVal == null) demandVal = hotDemandOf(g);
     var parts = {
-      demand: demandScore(demandRaw, demandKind),
+      demand: demandVal,
       // 🛑 0 与「未测」分开（2026-09-24 review 发现的 bug）：没挖到词可能是"真的没词"，
       //    也可能只是"从来没取过相关词"（目录直收条目 / 取词失败）。后者给 0 分会把
       //    "信息缺失"伪装成"内容面为 0"—— 标 null（未测），加权时跳过并显示在缺项里。
@@ -1155,8 +1302,20 @@
         leadDays: leadDays, leadBonus: leadBonus, leadScore: leadScore, leadFactor: leadFactor, lag: lag, incomplete: true,
         bounds: comp.score == null ? "上界" : "", reason: known ? "too-few-dims" : "no-dims" };
     }
+    var baseWeighted = ((sum + PICK_NEUTRAL * (PICK_W_TOTAL - wsum)) / PICK_W_TOTAL) * mult;
+    // 将基础加权分缩放到 (100 - LEAD_BONUS_MAX) 区间内再叠加提前量加分，彻底消除 >100 溢出并保留梯度
+    var rawScore = baseWeighted * ((100 - LEAD_BONUS_MAX) / 100) + leadBonus;
+    if (g.cmp) {
+      var cmpCol = analyzeCmpClient(g.cmp, g);
+      if (g.cmp.termPeak === 0 && g.cmp.termHasData === false) {
+        rawScore *= 0.90; // Google 未报告该词（零搜索）打 9 折
+      } else if (!cmpCol.collision && g.cmp.ratioPeak != null && g.cmp.ratioPeak >= 0.3) {
+        rawScore = Math.min(100, rawScore + Math.min(2, g.cmp.ratioPeak * 0.5));
+      }
+    }
     return {
-      score: Math.round(clamp01(((sum + PICK_NEUTRAL * (PICK_W_TOTAL - wsum)) / PICK_W_TOTAL) * mult + leadBonus)),
+      score: Math.round(clamp01(rawScore)),
+      rawScore: Math.round(rawScore * 10) / 10,
       known: known,
       parts: parts, missing: missing, comp: comp, ageDays: ageDays, mult: mult,
       leadDays: leadDays, leadBonus: leadBonus, leadScore: leadScore, leadFactor: leadFactor, lag: lag,
@@ -1263,7 +1422,7 @@
     // （实测事故：Clash of Clans / Roblox 靠这条凑出竞争 100 分判「值得做」排到最前。）
     // 兼容旧口径缓存（无 dedicated 字段）：v1 的 open≤2 = 独立域名总数 ≥8，同样是"媒体全覆盖"。
     var sc0 = g.serp;
-    var d0 = serpDerived(sc0);
+    var d0 = serpDerived(sc0, g.name);
     // 旧口径记录（v1，无 dedicated 字段）兼容：v1 的 open ≤2 = 独立域名总数 ≥8，同样是"媒体全覆盖"
     var legacySaturated = sc0 && sc0.dedicated == null && sc0.open != null && sc0.open <= 2 && (sc0.domains || 0) >= 6;
     if (sc0 && d0 && d0.open != null && (d0.dedicated === 0 || legacySaturated) &&
@@ -1273,6 +1432,12 @@
           " 个域名全是通用媒体、无一专用站" +
           (d0.ownExcluded && d0.ownExcluded.length ? "（平台自指域名 " + d0.ownExcluded.join("/") + " 不算专用站）" : "") +
           "，且需求分 " + Math.round(r.parts.demand) + "（≥80）—— 大作形态的饱和：长尾被通用媒体全覆盖，专用站少不是空位" };
+    }
+    // 🆕 同行专门站扎堆一票否决（dedicated >= 4）：前十已有 4+ 个专门站说明红海已成，不再标值得做
+    if (sc0 && d0 && d0.dedicated != null && d0.dedicated >= 4) {
+      return { k: "no", t: "专门站已扎堆",
+        why: "「" + (sc0.query || serpQueryOf(g.name)) + "」前十已有 " + d0.dedicated +
+          " 个同行专门站（" + (d0.dedicatedHosts || []).slice(0, 4).join(" · ") + "）—— 同行已抢先铺满，新站极难拿前排" };
     }
     // 🛑 2026-09-25 新增：**我们先手太晚**    // 🛑 2026-09-25 新增：**我们先手太晚** → 直接降档，不看总分。
     //    依据：用户口径「我们不惧怕竞争，只是不能比别人晚太多」+ 实测对照
@@ -1367,6 +1532,10 @@
         why: "名字像限时活动：这类窗口通常 1~2 周，活动一结束需求断崖，新站来不及被收录。" +
           "分数只反映「此刻有多热」，不反映「能不能做成站」—— 要嘛确认还有 ≥1 个月的窗口，要嘛只做 1~2 页时效页" };
     }
+    if (sc0 && d0 && d0.dedicated != null && d0.dedicated >= 2 && r.score >= 65) {
+      return { k: "warn", t: "已有专门站（需差异化）",
+        why: "SERP 前十已有 " + d0.dedicated + " 个同行专门站（" + (d0.dedicatedHosts || []).slice(0, 3).join(" · ") + "）—— 纯平铺 codes 页已无先手，建议做计算器/配队/互动地图差异化切入" };
+    }
     if (r.score >= 65) return { k: "yes", t: "值得做", why: "需求够 + 竞争未饱和（竞争来源：" + (COMP_LABEL[r.comp.source] || "未测") + "）" };
     if (r.score >= 45) return { k: "warn", t: "可小试", why: "有条件但不够硬，建议先做 1~2 页试水" };
     return { k: "no", t: "不建议", why: "" };
@@ -1411,6 +1580,15 @@
           : "未取得" + (st.createdUnknown ? "（" + esc(plat + "：" + st.createdUnknown) + "）" : "")) +
         (st.updated ? " · 更新 " + esc(String(st.updated).slice(0, 10)) : "") +
         (st.price ? " · " + esc(st.price) : "");
+    } else if (platformOf(st) === "none") {
+      // 🆕 2026-10-10 无平台计数的条目（自建站网页游戏）：需求只能由热搜量级承担 —— 如实标出口径，
+      //   别让人以为「什么数据都没有」（这正是 Lagos Life 一开始被读成「没需求」的原因）。
+      var hv = g.scoreParts && g.scoreParts.vol;
+      var hd = hotDemandOf(g);
+      metaLine = "需求 热搜 " + (hv ? fmtVol(hv) + "/天" : "未测") +
+        (hd != null ? "（≈" + (Math.round((hv || 0) / 100) / 100) + "×GPTs · 需求分 " + Math.round(hd) + "）" : "") +
+        " · 平台计数 无（自建站网页游戏：Roblox / Steam / 手游三个口径都不适用） · 上线 " +
+        (r.ageDays == null ? "未取得" : age);
     } else {
       // Roblox 的 visits 是**终身累计**：同样 1000 万，上线 1 个月和上线 3 年的热度完全不同。
       // 打分仍用终身量（见规则块的已知偏差），但这里把「月均」算出来给人看 —— 口径差异要可见，不能只藏在公式里。
@@ -1439,6 +1617,22 @@
     if (r.comp.source === "serp" && r.comp.domains != null) {
       leadTxt += " · 竞争 前十 " + r.comp.domains + " 域名 / 专用站 " +
         (r.comp.dedicated == null ? "—" : r.comp.dedicated);
+      if (g.serp) {
+        var shVal = g.serp.shape || (r.comp.dedicated === 0 ? "beatable" : r.comp.dedicated >= 3 ? "saturated" : "contested");
+        var shLbl = shVal === "beatable" ? "🟢可超越" : shVal === "contested" ? "🟡有争夺" : "🔴已饱和";
+        leadTxt += "（" + shLbl + (g.serp.homepages != null ? " " + g.serp.homepages + "首页/" + (g.serp.innerPages || 0) + "内页" : "") + "）";
+        if (g.serp.dotComFree != null) {
+          leadTxt += " · " + (g.serp.dotComFree ? "🟢.com未注册" : ".com已占");
+        }
+        var certList = Array.isArray(g.serp.newCerts) ? g.serp.newCerts : [];
+        var certCnt = Array.isArray(g.serp.newCerts) ? certList.length : (g.serp.newCerts || 0);
+        if (certCnt > 0) {
+          leadTxt += ' · <span title="' + esc(certList.join(", ")) + '">⚠️近7天新证书×' + certCnt + "</span>";
+        }
+      }
+    }
+    if (g.kgType) {
+      leadTxt += " · 🏷️KG:" + g.kgType;
     }
     // 🆕 小基准刻度（2026-09-25）：与最小行情参照词同尺度比过 —— 无平台量来源的"需求"证据
     if (g.baseline) {
@@ -1473,6 +1667,7 @@
         (r.manual.note ? " · " + esc(r.manual.note) : "") + "</div>" : "") +
       bars +
       pickDetail(g, r, v) +
+      cmpBadge(g) +
       '<div class="gmeta">' + metaLine + "</div>" +
       '<div class="gmeta">竞争来源 ' + esc(compSrc) +
       (r.comp.domains != null ? "（" + r.comp.domains + " 个独立域名占位" +
@@ -1720,7 +1915,11 @@
       }
       var ra = VERDICT_RANK[a.v.k], rb = VERDICT_RANK[b.v.k];
       if (ra !== rb) return ra - rb;
-      return (b.r.score == null ? -1 : b.r.score) - (a.r.score == null ? -1 : a.r.score);
+      var sa = a.r.score == null ? -1 : a.r.score, sb = b.r.score == null ? -1 : b.r.score;
+      if (sb !== sa) return sb - sa;
+      var rwa = a.r.rawScore == null ? sa : a.r.rawScore, rwb = b.r.rawScore == null ? sb : b.r.rawScore;
+      if (rwb !== rwa) return rwb - rwa;
+      return (b.r.parts.demand || 0) - (a.r.parts.demand || 0);
     });
     var shown = rows.slice(0, state.rowsShown);
     var yes = all.filter(function (x) { return x.v.k === "yes"; }).length;
@@ -1825,20 +2024,38 @@
       var hb = b.source === "steam" && b.rank ? b.rank : 1e6 - (b.players || 0);
       return ha - hb;
     },
-    // 🎯 潜伏评分（2026-09-26 起 Roblox / Steam / App Store 三来源都有；未测维度权重跳过）
+    // 🎯 机会优先（默认）：先按结论档位（值得潜伏/值得先做 → 观察 → 临门≤7天 → 竞争已起/风险/暂不），同档按潜伏评分与 GPTs 热度比降序
     assess: function (a, b) {
-      var sa = a.assess ? a.assess.score : -1;
-      var sb = b.assess ? b.assess.score : -1;
+      var BAND_ORDER = { go: 0, watch: 1, "too-late": 2, taken: 3, risk: 4, no: 5 };
+      var ka = (a.assess && a.assess.band && a.assess.band.k) || "no";
+      var kb = (b.assess && b.assess.band && b.assess.band.k) || "no";
+      var ba = BAND_ORDER[ka] == null ? 5 : BAND_ORDER[ka];
+      var bb = BAND_ORDER[kb] == null ? 5 : BAND_ORDER[kb];
+      if (ba !== bb) return ba - bb;
+      var da = a.releaseInDays != null ? 0 : 1, db = b.releaseInDays != null ? 0 : 1;
+      if (da !== db) return da - db;
+      var sa = a.assess && a.assess.score != null ? a.assess.score : -1;
+      var sb = b.assess && b.assess.score != null ? b.assess.score : -1;
       if (sa !== sb) return sb - sa;
-      return WATCH_SORTS.date(a, b);
+      var colA = a.cmp ? analyzeCmpClient(a.cmp, a).collision : null;
+      var colB = b.cmp ? analyzeCmpClient(b.cmp, b).collision : null;
+      var ca = (a.cmp && a.cmp.ratioPeak != null && !colA) ? a.cmp.ratioPeak : -1;
+      var cb = (b.cmp && b.cmp.ratioPeak != null && !colB) ? b.cmp.ratioPeak : -1;
+      if (ca !== cb) return cb - ca;
+      return WATCH_SORTS.window(a, b);
     },
-    // vs 基准词（2026-09-30）：按比值降序；未测的沉底（不拿 0 冒充）
+    // vs 基准词（2026-09-30）：真实搜索曲线优先按比值降序；泛词撞名排在真实曲线之后；未测沉底
     cmp: function (a, b) {
+      var colA = a.cmp ? analyzeCmpClient(a.cmp, a).collision : null;
+      var colB = b.cmp ? analyzeCmpClient(b.cmp, b).collision : null;
       var ra = a.cmp && a.cmp.ratioPeak != null ? a.cmp.ratioPeak : null;
       var rb = b.cmp && b.cmp.ratioPeak != null ? b.cmp.ratioPeak : null;
       if (ra == null && rb == null) return WATCH_SORTS.date(a, b);
       if (ra == null) return 1;
       if (rb == null) return -1;
+      var validA = !colA && ra > 0 ? 1 : (ra > 0 ? 0 : -1);
+      var validB = !colB && rb > 0 ? 1 : (rb > 0 ? 0 : -1);
+      if (validA !== validB) return validB - validA;
       if (rb !== ra) return rb - ra;
       return WATCH_SORTS.date(a, b);
     },
@@ -1849,7 +2066,7 @@
     if (state.watchSrc !== "all" && it.source !== state.watchSrc) return false;
     if (state.watchQ && String(it.name).toLowerCase().indexOf(state.watchQ) < 0) return false;
     // 未定档默认折叠：它们无法按日期排序，堆在最前面只会淹掉有日期的条目
-    if (!state.watchTba && it.releaseInDays == null) return false;
+    if (!state.watchTba && it.releaseInDays == null && !(state.watchSort === "assess" && it.assess && it.assess.band && it.assess.band.k === "go")) return false;
     return true;
   }
 
@@ -1925,30 +2142,37 @@
    *   · 未测就是未测，绝不用 0 冒充。
    */
   function watchCmpCell(it) {
-    // iOS 那支是「已上架」（window=fresh），不是潜伏标的 → 不做共测（否则 40 行全显示「未测」，误导）
     if (it.source === "appstore") {
-      return "<span class=\"dim\" title=\"这一支是已上架的新上架手游，不属于潜伏标的 → 不做 vs 基准词共测（口径见 README）\">—</span>";
+      return "<span class=\"dim\" title=\"这一支是已上架的新上架手游，不属于潜伏标的 → 不做 vs 基准词共测\">—</span>";
     }
     var c = it.cmp;
     if (!c) {
-      return "<span class=\"dim\" title=\"共测按预算逐轮铺满（先 Steam 愿望单序位、再 Roblox），这条本轮还没轮到 —— 未测 ≠ 没有需求\">未测</span>";
+      return "<span class=\"dim\" title=\"共测按预算逐轮铺满，这条本轮还没轮到 —— 未测 ≠ 没有需求\">未测</span>";
     }
     if (c.ratioPeak == null) {
       return "<span class=\"dim\" title=\"" + esc(String(c.note || "基准词在本组尺度上取整为 0 → 比值不可测")) + "\">不可测</span>";
     }
+    var col = analyzeCmpClient(c, it);
     var tt = cmpTier(c.ratioPeak);
-    var zero = c.termPeak === 0;
+    var zero = c.termPeak === 0 || c.ratioPeak === 0;
     var rs = c.refScale == null ? 0.1 : c.refScale;
-    var why = zero ? (c.termHasData === false ? "Google 未报告该词" : "被整数刻度取整") : tt.t;
+    var why = zero
+      ? (c.termHasData === false ? "Google 未报告该词" : "被整数刻度取整")
+      : col.collision === "generic"
+        ? "⚠️ 泛词撞名"
+        : col.collision === "single_spike"
+          ? "⚠️ 单点噪点"
+          : tt.t;
     var tip = "峰值 " + c.ratioPeak + "× " + COMPARE + "（周均 " + (c.ratioAvg == null ? "—" : c.ratioAvg + "×") + "）" +
+      (c.queryUsed ? "\n查询词：「" + c.queryUsed + "」" : "") +
+      (col.collision ? "\n⚠️ 异常提示：" + col.reason + "（不参与潜伏加分与优先排序）" : "") +
       "\n绝对刻度：候选峰值 " + c.termPeak + " / 基准峰值 " + c.basePeak + " / 本组最高 " + c.groupPeak +
-      " —— 共享 0~100 整数刻度，低端精度粗（±1 单位 ≈ ±100%），只看分档" +
-      "\n第二口径：÷(基准×" + rs + ") = " + (c.ratioVsRef == null ? "—" : c.ratioVsRef + "×") + "（等价 ÷基准 ×" + Math.round(1 / rs) + "，供小量级条目标定）" +
-      "\n图上橙虚线 = 基准词×" + rs + " 的参照线（缩比只为让候选的形状看得见）" +
-      "\n测于 " + String(c.at || "").slice(0, 16).replace("T", " ") + " · " + (c.geo || "") +
-      "\n🛑 0 不作否决：Google 未报告该词（未发售游戏没量是常态）与被取整成 0 都只如实显示，不参与潜伏评分、不降档";
-    return "<span class=\"wk-cmp" + (zero ? " z" : tt.k === "t4" ? " hi" : "") + "\" title=\"" + esc(tip) + "\">" +
-      c.ratioPeak + "× " + esc(COMPARE) + "<i class=\"dim\"> " + esc(why) + "</i></span>" + sparkCompare(c.series, c.baseSeries, c.refScale);
+      "\n第二口径：÷(基准×" + rs + ") = " + (c.ratioVsRef == null ? "—" : c.ratioVsRef + "×") +
+      "\n图上橙虚线 = 基准词×" + rs + " 的参照线 · 蓝实线 = 候选词走势" +
+      "\n测于 " + String(c.at || "").slice(0, 16).replace("T", " ") + " · " + (c.geo || "");
+    var cls = zero ? " z" : col.collision ? " warn" : tt.k === "t4" ? " hi" : "";
+    return "<span class=\"wk-cmp" + cls + "\" title=\"" + esc(tip) + "\">" +
+      c.ratioPeak + "× " + esc(COMPARE || "GPTs") + "<i class=\"dim\"> " + esc(why) + "</i></span>" + sparkCompare(c.series, c.baseSeries, c.refScale);
   }
 
   /** 共测覆盖（分母 = 服务端算的未发售池 stats.compare.pool） */
@@ -2138,6 +2362,208 @@
     return out;
   }
 
+  var aiRadar = null;
+  function aiFilteredLeads() {
+    if (!aiRadar) return [];
+    var leads = (aiRadar.leads || []).slice();
+    var srcFilter = state.aiSrc || "all";
+    var catFilter = state.aiCat || "all";
+    var qFilter = (state.aiQ || "").toLowerCase();
+    var out = leads.filter(function (l) {
+      var srcs = ((l.sources || []).concat(l.kinds || []).concat(l.signals || [])).join(" ").toLowerCase();
+      if (srcFilter !== "all") {
+        if (srcFilter === "breakout") {
+          if (srcs.indexOf("breakout") < 0 && srcs.indexOf("github") < 0) return false;
+        } else if (srcFilter === "producthunt") {
+          if (srcs.indexOf("product hunt") < 0 && srcs.indexOf("producthunt") < 0) return false;
+        } else if (srcFilter === "show hn") {
+          if (srcs.indexOf("show hn") < 0) return false;
+        } else if (srcFilter === "openrouter") {
+          if (srcs.indexOf("openrouter") < 0) return false;
+        } else if (srcFilter === "other") {
+          if (srcs.indexOf("breakout") >= 0 || srcs.indexOf("github") >= 0 || srcs.indexOf("product hunt") >= 0 || srcs.indexOf("show hn") >= 0 || srcs.indexOf("openrouter") >= 0) return false;
+        }
+      }
+      if (catFilter !== "all" && (l.category || "tool") !== catFilter) return false;
+      if (qFilter) {
+        var text = [l.term || "", l.summary || "", (l.sources || []).join(" "), (l.signals || []).join(" "), (l.examples || []).join(" "), (l.variants || []).join(" ")].join(" ").toLowerCase();
+        if (text.indexOf(qFilter) < 0) return false;
+      }
+      return true;
+    });
+    var sortBy = state.aiSort || "default";
+    if (sortBy === "newest") {
+      out.sort(function (a, b) {
+        var ta = a.publishedAt ? Date.parse(a.publishedAt) : (a.ageDays != null ? Date.now() - a.ageDays * 86400000 : 0);
+        var tb = b.publishedAt ? Date.parse(b.publishedAt) : (b.ageDays != null ? Date.now() - b.ageDays * 86400000 : 0);
+        return (tb || 0) - (ta || 0);
+      });
+    } else if (sortBy === "velocity") {
+      out.sort(function (a, b) {
+        var va = a.velocity != null ? a.velocity : (a.hnPoints || 0);
+        var vb = b.velocity != null ? b.velocity : (b.hnPoints || 0);
+        return vb - va;
+      });
+    } else if (sortBy === "dotcom") {
+      out.sort(function (a, b) {
+        var da = a.domain && a.domain.dotComFree === true ? 2 : (a.domain && a.domain.dotComFree === false ? 0 : 1);
+        var db = b.domain && b.domain.dotComFree === true ? 2 : (b.domain && b.domain.dotComFree === false ? 0 : 1);
+        if (db !== da) return db - da;
+        return (b.velocity || 0) - (a.velocity || 0);
+      });
+    }
+    return out;
+  }
+
+  function renderAi() {
+    var box = $("ai-content");
+    if (!box) return;
+    if (!aiRadar) {
+      box.innerHTML = '<p class="empty">AI &amp; 工具新词雷达数据加载中，或尚未生成 <code>data/ai-radar.json</code>（运行 <code>npm run ai-radar</code> 生成）…</p>';
+      return;
+    }
+    var leads = aiRadar.leads || [];
+    var breakouts = (aiRadar.breakout && aiRadar.breakout.repos) || aiRadar.breakouts || [];
+    var ranked = (aiRadar.keywords && aiRadar.keywords.rows) || aiRadar.ranked || [];
+    var filteredLeads = aiFilteredLeads();
+    var metaEl = $("ai-meta");
+    if (metaEl) {
+      var updIso = aiRadar.updated || aiRadar.generated_at;
+      var upd = updIso ? rel(updIso) : "未知";
+      var freeDotComCount = leads.filter(function (x) { return x.domain && x.domain.dotComFree === true; }).length;
+      metaEl.innerHTML = "更新于 <b>" + esc(upd) + "</b> · 新词线索 <b>" + filteredLeads.length + "</b>/" + leads.length +
+        " 条 · 🟢.com未注册 <b>" + freeDotComCount + "</b> 个 · GitHub 爆发仓库 <b>" + breakouts.length + "</b> 个";
+    }
+    var html = "";
+    if (ranked.length) {
+      html += '<h3 style="margin:12px 0 8px;font-size:15px;">🏆 关键词建站决策榜（含搜索趋势 &amp; SERP 竞争）</h3>';
+      html += '<div class="table-wrap"><table class="tbl"><thead><tr><th>排名</th><th>关键词</th><th>判定</th><th>日均搜索</th><th>SERP竞争</th><th>理由</th></tr></thead><tbody>';
+      ranked.forEach(function (r, idx) {
+        var dec = r.decision || r.verdict || "watch";
+        var vCls = dec === "prioritize" || dec === "STRONG GO" || dec === "GO" ? "pk-go" : dec === "watch" || dec === "WATCH" ? "pk-watch" : "pk-skip";
+        html += "<tr><td>" + (idx + 1) + "</td><td><b>" + esc(r.phrase || r.keyword || "") + "</b></td>" +
+          '<td><span class="badge ' + vCls + '">' + esc(dec) + "</span></td>" +
+          "<td><b>" + (r.per_day != null ? fmtVol(r.per_day) + "/天" : (r.total_score != null ? r.total_score : "—")) + "</b></td>" +
+          "<td>" + esc((r.competition && r.competition.shape) || r.serp_shape || "—") + "</td>" +
+          '<td class="sub">' + esc(r.why || (r.reasons || []).join("；") || "") + "</td></tr>";
+      });
+      html += "</tbody></table></div>";
+    }
+    html += '<h3 style="margin:14px 0 8px;font-size:15px;">🌱 早期新词与产品线索（含发现时间、源头上架时间与免费域名/证书核查）</h3>';
+    if (!filteredLeads.length) {
+      html += '<p class="empty">当前筛选条件下暂无匹配的新词线索</p>';
+    } else {
+      html += '<div class="table-wrap"><table class="tbl"><thead><tr>' +
+        "<th>#</th><th>新词 / 产品名</th><th>⏱ 发现 / 上架时间</th><th>赛道 &amp; 模态</th><th>信号源 &amp; 热度</th><th class=\"num\">GPTs 对比</th><th>🌐 域名与同行</th><th>建议验证搜索词（点词看Trends）</th><th>代表上下文与原帖</th>" +
+        "</tr></thead><tbody>";
+      filteredLeads.forEach(function (l, idx) {
+        var cat = l.category || "tool";
+        var catBadge = cat === "ai" ? '<span class="badge pk-go">🤖 AI模型/Agent</span>'
+          : cat === "media" ? '<span class="badge pk-watch">🎬 音视频/图像</span>'
+          : cat === "game" ? '<span class="badge">🎮 游戏/模拟器</span>'
+          : '<span class="badge">🛠 开发/效率工具</span>';
+        var fmt = l.format || "text";
+        var fmtBadge = fmt === "video" ? ' <span class="badge pk-watch">🎬视频</span>'
+          : fmt === "voice" ? ' <span class="badge pk-watch">🎙语音</span>'
+          : fmt === "image" ? ' <span class="badge">🖼图像</span>' : "";
+
+        // 发现时间 + 源头上架时间
+        var timeParts = [];
+        if (l.ageDays != null) {
+          var ad = Number(l.ageDays);
+          var ageStr = ad < 1 ? "🚀 今日新上架（" + Math.max(1, Math.round(ad * 24)) + "h前）" : "🚀 " + ad.toFixed(1) + " 天前上架";
+          var pubTip = l.publishedAt ? "源头发布时间：" + String(l.publishedAt).slice(0, 19).replace("T", " ") + " UTC" : "";
+          timeParts.push('<span title="' + esc(pubTip) + '"><b>' + esc(ageStr) + "</b></span>");
+        } else if (l.publishedAt) {
+          timeParts.push('<span title="' + esc(l.publishedAt) + '"><b>🚀 ' + esc(rel(l.publishedAt)) + "上架</b></span>");
+        }
+        var seenIso = l.firstSeenAt || aiRadar.updated;
+        if (seenIso) {
+          timeParts.push('<span class="sub" title="雷达首次捕获：' + esc(seenIso) + '">👁 首见 ' + esc(rel(seenIso)) + "</span>");
+        }
+        var timeHtml = timeParts.join("<br>") || '<span class="sub">—</span>';
+
+        // 信号源与热度指标
+        var srcArr = l.sources && l.sources.length ? l.sources : (l.kinds || []);
+        var srcBadges = srcArr.map(function (s) {
+          return '<span class="badge">' + esc(s) + "</span>";
+        }).join(" ");
+        var metricHtml = "";
+        if (l.stars != null) {
+          metricHtml = '<div class="sub" style="margin-top:3px;">★ <b>' + fmtVol(l.stars) + "</b>" +
+            (l.velocity ? ' · <span style="color:#7ee787">+' + fmtVol(l.velocity) + "/天</span>" : "") + "</div>";
+        } else if (l.hnPoints != null && l.hnPoints > 0) {
+          metricHtml = '<div class="sub" style="margin-top:3px;">▲ <b>' + l.hnPoints + "</b> pts</div>";
+        }
+
+        // 域名与同行证书
+        var domHtml = '<span class="sub">未测</span>';
+        if (l.domain && l.domain.dotComFree !== null) {
+          var dc = l.domain.dotComFree
+            ? '<span class="badge pk-go" title="' + esc(l.domain.slug + ".com 尚未注册") + '">🟢 .com未注册</span>'
+            : '<span class="sub" title="' + esc(l.domain.slug + ".com 已被注册") + '">.com已占</span>';
+          var nc = (l.domain.newCerts || []).length;
+          var certBadge = nc > 0
+            ? '<br><span class="badge pk-watch" title="近7天新签发证书域名：' + esc(l.domain.newCerts.join(", ")) + '">⚠️ 7天新证书×' + nc + "</span>"
+            : "";
+          domHtml = dc + certBadge;
+        }
+
+        // 建议验证搜索词（variants）
+        var vars = l.variants && l.variants.length ? l.variants : [l.term];
+        var qLinks = vars.slice(0, 3).map(function (q) {
+          var tUrl = "https://trends.google.com/trends/explore?date=now%207-d&q=" + encodeURIComponent(q + (COMPARE ? "," + COMPARE : ""));
+          return '<a class="kwchip" target="_blank" rel="noopener" href="' + esc(tUrl) + '" title="在 Google Trends 对比 7 天搜索趋势">📈 ' + esc(q) + "</a>";
+        }).join(" ");
+
+        // 代表上下文与原帖链接
+        var pUrl = l.primaryUrl || (l.repo ? "https://github.com/" + l.repo : "") || (Array.isArray(l.about) ? l.about[0] : "");
+        var summaryText = l.summary || (Array.isArray(l.about) ? l.about[1] : "") || ((l.examples || [])[0] || "");
+        var exHtml = pUrl
+          ? '<a target="_blank" rel="noopener" href="' + esc(pUrl) + '">🔗 原帖/仓库</a> · ' + esc(summaryText)
+          : esc(summaryText);
+
+        var sUrl = "https://www.google.com/search?q=" + encodeURIComponent(l.term || "");
+        var tMainUrl = "https://trends.google.com/trends/explore?date=now%207-d&q=" + encodeURIComponent((l.term || "") + (COMPARE ? "," + COMPARE : ""));
+        var nameLink = pUrl || sUrl;
+        html += "<tr><td>" + (idx + 1) + "</td>" +
+          '<td><b><a target="_blank" rel="noopener" href="' + esc(nameLink) + '">' + esc(l.term || "") + "</a></b>" +
+          '<div class="sub" style="margin-top:2px;"><a target="_blank" rel="noopener" href="' + esc(tMainUrl) + '">📈Trends</a> · <a target="_blank" rel="noopener" href="' + esc(sUrl) + '">🔍SERP</a></div></td>' +
+          '<td style="white-space:nowrap;">' + timeHtml + "</td>" +
+          '<td style="white-space:nowrap;">' + catBadge + fmtBadge + "</td>" +
+          '<td style="white-space:nowrap;">' + srcBadges + metricHtml + "</td>" +
+          '<td class="num">' + watchCmpCell({ name: l.term, cmp: l.cmp, source: "ai" }) + "</td>" +
+          '<td style="white-space:nowrap;">' + domHtml + "</td>" +
+          "<td>" + qLinks + "</td>" +
+          '<td class="sub">' + exHtml + "</td></tr>";
+      });
+      html += "</tbody></table></div>";
+    }
+    if (breakouts.length) {
+      html += '<h3 style="margin:18px 0 8px;font-size:15px;">🚀 GitHub 早期飙升仓库（14天内新建 · 按日均涨星速度排序）</h3>';
+      html += '<div class="table-wrap"><table class="tbl"><thead><tr><th>#</th><th>仓库</th><th>⏱ 创建时间</th><th>★ Stars</th><th>⚡ 日均涨星</th><th>单日增量</th><th>可搜索产品词</th><th>简介</th></tr></thead><tbody>';
+      breakouts.forEach(function (b, idx) {
+        var repoFull = b.repo || b.full_name || "";
+        var repoName = b.name || repoFull.split("/").pop() || repoFull;
+        var ghUrl = b.url || ("https://github.com/" + repoFull);
+        var vel = b.velocity != null ? b.velocity : b.stars_per_day;
+        var ageStr = b.age_days != null ? Number(b.age_days).toFixed(1) + " 天前" : "—";
+        var createdTip = b.created_at ? "创建于 " + b.created_at : "";
+        var tUrl = "https://trends.google.com/trends/explore?date=now%207-d&q=" + encodeURIComponent(repoName.replace(/[-_.]+/g, " "));
+        html += "<tr><td>" + (idx + 1) + "</td>" +
+          '<td><a target="_blank" rel="noopener" href="' + esc(ghUrl) + '"><b>' + esc(repoFull) + "</b></a></td>" +
+          '<td style="white-space:nowrap;" title="' + esc(createdTip) + '">' + esc(ageStr) + "</td>" +
+          '<td style="white-space:nowrap;">★ <b>' + fmtVol(b.stars || 0) + "</b></td>" +
+          '<td style="white-space:nowrap;color:#7ee787;"><b>+' + (vel != null ? fmtVol(Math.round(Number(vel))) : "—") + "/天</b></td>" +
+          '<td style="white-space:nowrap;">' + (b.delta != null ? "+" + fmtVol(b.delta) : "—") + "</td>" +
+          '<td><a target="_blank" rel="noopener" href="' + esc(tUrl) + '" title="点此查看 Google Trends"><code>' + esc(repoName.replace(/[-_.]+/g, " ").toLowerCase()) + "</code></a></td>" +
+          '<td class="sub">' + esc(b.description || "") + "</td></tr>";
+      });
+      html += "</tbody></table></div>";
+    }
+    box.innerHTML = html;
+  }
+
   // ── 切换 ──
   /** 潜伏 → 建站推荐 深链（用户反馈：说走建站推荐评估，可我在建站推荐里根本看不到） */
   function gameByName(name) {
@@ -2197,6 +2623,12 @@
   function switchTab(tab) {
     state.tab = tab;
     state.rowsShown = 200;
+    Array.prototype.forEach.call(document.querySelectorAll("#tabs button[data-tab]"), function (x) {
+      var isOn = x.dataset.tab === tab || (tab === "games" && x.dataset.tab === "pick" && !x.closest("#nav-more"));
+      x.classList.toggle("on", isOn);
+    });
+    var nm = $("nav-more");
+    if (nm) nm.classList.toggle("has-on", tab === "pool" || tab === "hist" || tab === "games");
     syncHash();   // 当前页（含平台）写进 URL：切页/切平台都是可收藏的地址
     $("panel-hot").hidden = tab !== "hot";
     $("panel-hist").hidden = tab !== "hist";
@@ -2204,22 +2636,31 @@
     $("panel-watch").hidden = tab !== "watch";
     $("panel-games").hidden = tab !== "games";
     $("panel-pool").hidden = tab !== "pool";
+    if ($("panel-ai")) $("panel-ai").hidden = tab !== "ai";
     // 顶部那排筛选（地区/分类/搜索）只服务"实时热词 / 7天留档"
-    $("filters").hidden = tab === "games" || tab === "pool" || tab === "pick" || tab === "watch";
+    $("filters").hidden = tab === "games" || tab === "pool" || tab === "pick" || tab === "watch" || tab === "ai";
     if (tab === "hot") renderHot();
     if (tab === "hist") renderHist();
     if (tab === "pick") renderPick();
     if (tab === "watch") renderWatch();
     if (tab === "games") renderGames();
     if (tab === "pool") renderPool();
+    if (tab === "ai") renderAi();
   }
 
   // ── 事件 ──
   $("tabs").addEventListener("click", function (ev) {
     var b = ev.target.closest("button[data-tab]");
     if (!b) return;
-    Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (x) { x.classList.toggle("on", x === b); });
     switchTab(b.dataset.tab);
+    var nm = $("nav-more");
+    if (nm && nm.open) nm.open = false;
+  });
+  document.addEventListener("click", function (ev) {
+    var gb = ev.target && ev.target.closest ? ev.target.closest("button[data-goto-tab]") : null;
+    if (gb) { switchTab(gb.getAttribute("data-goto-tab")); return; }
+    var nm = $("nav-more");
+    if (nm && nm.open && (!ev.target.closest || !ev.target.closest("#nav-more"))) nm.open = false;
   });
 
   function bindBar(id, attr, setter) {
@@ -2304,6 +2745,62 @@
   }
   bindWatchGroup("watch-sort", "wsort", "watchSort");
   bindWatchGroup("watch-src", "src", "watchSrc");
+  if ($("ai-src")) {
+    $("ai-src").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-aisrc]");
+      if (!b) return;
+      state.aiSrc = b.dataset.aisrc;
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+      renderAi();
+    });
+  }
+  if ($("ai-cat")) {
+    $("ai-cat").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-aicat]");
+      if (!b) return;
+      state.aiCat = b.dataset.aicat;
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+      renderAi();
+    });
+  }
+  if ($("ai-sort")) {
+    $("ai-sort").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-aisort]");
+      if (!b) return;
+      state.aiSort = b.dataset.aisort;
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+      renderAi();
+    });
+  }
+  if ($("ai-csv")) {
+    $("ai-csv").addEventListener("click", function () {
+      var rows = aiFilteredLeads().map(function (l) {
+        return {
+          term: l.term || "",
+          category: l.category || "tool",
+          format: l.format || "text",
+          sources: (l.sources || []).join("|"),
+          firstSeenAt: l.firstSeenAt || "",
+          publishedAt: l.publishedAt || "",
+          ageDays: l.ageDays != null ? l.ageDays : "",
+          stars: l.stars != null ? l.stars : "",
+          velocity: l.velocity != null ? l.velocity : "",
+          dotComFree: l.domain && l.domain.dotComFree != null ? l.domain.dotComFree : "",
+          newCerts7d: l.domain && l.domain.newCerts ? l.domain.newCerts.length : 0,
+          variants: (l.variants || []).join("|"),
+          url: l.primaryUrl || "",
+          summary: l.summary || ""
+        };
+      });
+      downloadCsv("ai-new-terms.csv", rows, ["term", "category", "format", "sources", "firstSeenAt", "publishedAt", "ageDays", "stars", "velocity", "dotComFree", "newCerts7d", "variants", "url", "summary"]);
+    });
+  }
+  if ($("ai-search")) {
+    $("ai-search").addEventListener("input", debounce(function (e) {
+      state.aiQ = e.target.value.trim().toLowerCase();
+      renderAi();
+    }, 180));
+  }
   $("watch-search").addEventListener("input", debounce(function (e) {
     state.watchQ = e.target.value.trim().toLowerCase();
     renderWatch();
@@ -2391,6 +2888,7 @@
     updateGsrcCounts();   // 平台按钮上直接显示各来源条数（看清分布，别被单平台刷屏）
     if (state.tab === "games") renderGames();
     if (state.tab === "pick") renderPick();
+    if ( $("filters") ) $("filters").hidden = state.tab !== "hot" && state.tab !== "hist";
   }).catch(function () {});
   // 潜伏列表：独立文件（data/watchlist.json），零 Trends 配额，随每小时采集一起刷新
   fetchJson("data/watchlist.json").then(function (d) {
@@ -2400,6 +2898,14 @@
     fillRules("rules-watch-body", rulesHtml(d.rules || { title: "潜伏评分", note: "本份数据未带算法说明（旧产物），规则见 README。" }));
     if (state.tab === "watch") renderWatch();
   }).catch(function () {});
+  fetchJson("data/ai-radar.json").then(function (d) {
+    aiRadar = d;
+    FRESH.ai = d.updated || d.generated_at || null;
+    renderFresh();
+    if (state.tab === "ai") renderAi();
+  }).catch(function () {
+    if (state.tab === "ai") renderAi();
+  });
   // 词池用于行内"相关词"展开，后台静默加载
   fetchJson("data/keywords.json").then(function (d) {
     pool = d;

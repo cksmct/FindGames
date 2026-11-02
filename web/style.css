@@ -279,5 +279,30 @@ table.sd tr.sd-total td { font-weight: 600; border-top: 1px solid rgba(128,128,1
 .wk-cmp { display: inline-block; font-variant-numeric: tabular-nums; }
 .wk-cmp i { font-style: normal; font-size: 11px; opacity: .85; }
 .wk-cmp.z { color: var(--dim); }
+.wk-cmp.warn { color: #ffb86b; }
 .wk-cmp.hi { color: #35c46b; font-weight: 600; }
+.cmp-box { margin: 6px 0; padding: 5px 8px; background: var(--panel2); border-radius: 6px; border: 1px solid rgba(255,255,255,.04); }
 .spark2 { display: block; width: 132px; height: 34px; margin-top: 2px; }
+.badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; background: var(--panel2); color: #cfe4ff; border: 1px solid var(--border); margin: 1px 2px 1px 0; white-space: nowrap; }
+.badge.pk-go { background: rgba(63, 185, 80, .15); color: #7ee787; border-color: rgba(63, 185, 80, .35); }
+.badge.pk-watch { background: rgba(255, 159, 69, .15); color: #ffb86b; border-color: rgba(255, 159, 69, .35); }
+.badge.pk-skip { background: rgba(248, 81, 73, .14); color: #ff9a92; border-color: rgba(248, 81, 73, .35); }
+
+/* ── 折叠菜单（词库与留档）与子视图切换 ── */
+nav { align-items: center; overflow: visible; flex-wrap: wrap; }
+.nav-more { margin-left: auto; position: relative; }
+.nav-more summary {
+  list-style: none; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  color: var(--dim); background: var(--panel); border: 1px solid var(--border);
+  font-size: 13px; font-weight: 600; user-select: none; transition: .15s;
+}
+.nav-more summary::-webkit-details-marker { display: none; }
+.nav-more summary:hover, .nav-more.has-on summary { color: var(--text); border-color: rgba(79, 156, 249, .55); }
+.nav-more-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+  display: flex; flex-direction: column; gap: 4px; min-width: 190px; padding: 6px;
+  background: #131a24; border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.45);
+}
+.nav-more-menu button { width: 100%; text-align: left; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+.subview-bar { margin-bottom: 10px; }

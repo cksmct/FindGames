@@ -72,7 +72,7 @@ const userPrompt = (words) =>
   `请判断下面 ${words.length} 个热搜词。每个词后面附上 Google 给的分类 ID 作为参考
 （6=游戏 17=体育 4=娱乐 18=科技 3=商业 11=其他；分类只是参考，Google 经常标错）。
 
-${words.map((w, i) => `${i + 1}. "${w.q}"  [cats=${JSON.stringify(w.cats || [])}]`).join("\n")}
+${words.map((w, i) => `${i + 1}. "${w.q}"  [cats=${JSON.stringify(w.cats || [])}${w.ctx ? " | ctx=" + w.ctx : ""}]`).join("\n")}
 
 输出严格如下 JSON（verdicts 数组长度必须等于 ${words.length}，q 必须原样照抄，不要改大小写）：
 {"verdicts":[{"q":"原词","game":true,"kind":"game","why":"不超过15字的理由"}]}
@@ -182,7 +182,14 @@ export async function judgeCandidates(cands, cfg, existing = []) {
 
   // 候选 + 存量 合并去重后一起送审（一次调用，省 token 也省钱）
   const all = new Map();
-  for (const c of cands) all.set(String(c.q).toLowerCase().trim(), { q: c.q, cats: c.cats || [] });
+  for (const c of cands) {
+    const ctxParts = [
+      c.kgType ? `KG:${c.kgType}` : "",
+      c.reason ? `rule:${c.reason}` : "",
+      Array.isArray(c.related) && c.related.length ? `rel:${c.related.slice(0, 4).join(",")}` : "",
+    ].filter(Boolean).join("; ");
+    all.set(String(c.q).toLowerCase().trim(), { q: c.q, cats: c.cats || [], ctx: ctxParts });
+  }
   for (const n of existing) {
     const k = String(n).toLowerCase().trim();
     if (k && !all.has(k)) all.set(k, { q: n, cats: [] });

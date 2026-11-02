@@ -97,12 +97,45 @@ const slugOf = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
  *         `progameguides.com` / `pocketgamer.com` → 不含游戏名 ❌（通用媒体）
  * 🛑 游戏名 slug 短于 4 字符时**不做判断**（避免 `abc` 这类误匹配）→ 一律算通用站。
  */
+const GENERAL_MEDIA_SITES = new Set([
+  "gamespot.com", "gamerant.com", "ign.com", "pcgamer.com", "fandom.com", "progameguides.com",
+  "pocketgamer.com", "destructoid.com", "beebom.com", "tryhardguides.com", "rockpapershotgun.com",
+  "polygon.com", "kotaku.com", "eurogamer.net", "vg247.com", "dexerto.com", "sportskeeda.com",
+  "screenrant.com", "thegamer.com", "dualshockers.com", "game8.co", "xmodhub.com", "wemod.com",
+  "nexusmods.com", "unknowncheats.me", "cheats.co", "cheatbook.de", "miraheze.org", "cdkeysforgames.com",
+  "novocoupons.com", "checkcharm.com", "easygametips.com", "urgametips.com", "gamestratwiki.com",
+  "wikitactics.com", "magicgameworld.com", "gamewatcher.com", "chaptercheats.com", "obbydrop.com",
+  "kodegg.com", "creatorexchange.io", "playstationlifestyle.net", "bloxinformer.com", "reddit.com"
+]);
+const SERP_STOP_WORDS = new Set(["the","of","a","an","in","on","to","for","and","or","at","by","from","with","is","my","your"]);
+const SERP_GENERIC_WORDS = new Set([
+  "simulator","tycoon","game","games","online","remastered","remake","edition","chronicles","legends",
+  "origins","odyssey","survivors","defense","strategy","adventure","adventures","mystery","stories",
+  "story","world","worlds","island","kingdom","empire","empires","planet","project","protocol",
+  "manager","dungeon","dragon","knights","knight","warfare","hunters","hunter","racing","football",
+  "college","hockey","shadow","shadows","fantasy","eternal","infinite","ultimate","deluxe","complete"
+]);
+
 export function isDedicatedSite(site, name) {
+  const s = String(site || "").toLowerCase().replace(/^www\./, "");
   const g = slugOf(name);
   if (g.length < 4) return false;
-  if (PLATFORM_NAMES.test(String(name || "").trim())) return false;   // 平台名不是作品
-  if (PLATFORM_OWN.has(site)) return false;                        // 官方页 / 平台本体，不是对手
-  return slugOf(site).includes(g);
+  if (PLATFORM_NAMES.test(String(name || "").trim())) return false;
+  if (PLATFORM_OWN.has(s) || GENERAL_MEDIA_SITES.has(s)) return false;
+  const hostSlug = slugOf(s.split(".")[0]);
+  if (slugOf(s).includes(g) || hostSlug.includes(g)) return true;
+  const tokens = String(name || "").toLowerCase().replace(/[^a-z0-9\s]+/g, " ").split(/\s+/).filter(Boolean);
+  const contentTokens = tokens.filter((t) => !SERP_STOP_WORDS.has(t));
+  if (contentTokens.length >= 2) {
+    const noStopSlug = contentTokens.join("");
+    if (noStopSlug.length >= 5 && hostSlug.includes(noStopSlug)) return true;
+    const tail2 = contentTokens.slice(-2).join("");
+    if (tail2.length >= 6 && hostSlug.includes(tail2)) return true;
+  }
+  for (const t of contentTokens) {
+    if (t.length >= 7 && !SERP_GENERIC_WORDS.has(t) && hostSlug.includes(t)) return true;
+  }
+  return false;
 }
 
 /**
@@ -196,7 +229,7 @@ async function braveHosts(query, c) {
   if (!r.ok) throw new Error("HTTP " + r.status + (r.status === 401 || r.status === 403 ? "（key 无效或额度用尽）" : ""));
   const j = await r.json();
   const hosts = ((j.web && j.web.results) || [])
-    .map((x) => { try { return new URL(x.url).host; } catch { return ""; } })
+    .map((x) => { try { return new URL(x.url).href; } catch { return ""; } })
     .filter(Boolean);
   if (!hosts.length) throw new Error("返回里没有结果（查询词太窄或额度受限）");
   return hosts;
@@ -222,7 +255,7 @@ async function ddgHosts(query, c) {
   }
   const hosts = [];
   for (const m of html.matchAll(/uddg=([^&"']+)/g)) {
-    try { hosts.push(new URL(decodeURIComponent(m[1])).host); } catch { /* 解不开的链接直接丢 */ }
+    try { hosts.push(new URL(decodeURIComponent(m[1])).href); } catch { /* 解不开的链接直接丢 */ }
   }
   if (!hosts.length) throw new Error("结果页里没解析出链接（结构可能变了）");
   return hosts;
@@ -235,11 +268,14 @@ async function ddgHosts(query, c) {
  */
 function measure(hosts, c, name) {
   const topN = c.topN || 10;
-  const sites = [];
+  const sites = []; let homepages = 0, innerPages = 0;
   for (const h of hosts) {
-    const s = siteOf(h);
+    let host = h, isHome = false;
+    if (/^https?:\/\//i.test(String(h || ""))) { try { const u = new URL(h); host = u.host; isHome = !u.pathname || u.pathname === "/"; } catch { host = h; } }
+    const s = siteOf(host);
     if (!s || NOISE.test(s) || sites.includes(s)) continue;
     sites.push(s);
+    if (isHome) homepages++; else innerPages++;
     if (sites.length >= topN) break;
   }
   const dedicated = sites.filter((s) => isDedicatedSite(s, name));
@@ -250,6 +286,9 @@ function measure(hosts, c, name) {
     dedicatedHosts: dedicated,
     ownExcluded: sites.filter((s) => PLATFORM_OWN.has(s)),   // 被排除的平台 / 官方域名（如实留痕）
     open: bandOf(dedicated.length),           // 🛑 分档输入 = 专用站数
+    homepages,
+    innerPages,
+    shape: dedicated.length === 0 && homepages <= 1 ? "beatable" : dedicated.length >= 3 ? "saturated" : "contested",
   };
 }
 
@@ -275,6 +314,7 @@ export function deriveComp(rec) {
     dedicatedHosts: dedRaw.length ? ded : [],
     ownExcluded: own,
     open: bandOf(n),
+    shape: rec.shape || (n === 0 && (rec.homepages || 0) <= 1 ? "beatable" : n >= 3 ? "saturated" : "contested"),
   });
 }
 
@@ -328,6 +368,40 @@ async function cdxFirstSeen(domain, c) {
  *
  * @returns {object} rec（可直接写缓存 / 挂到 `g.serp`）；**抛错 = 测量失败**，调用方不得写缓存
  */
+export async function checkDomainSignals(name, { checkCerts = true } = {}) {
+  const out = { slug: slugOf(name), dotComFree: null, newCerts: [] };
+  if (out.slug.length >= 3 && out.slug.length <= 32) {
+    try {
+      const rDot = await fetch(`https://rdap.verisign.com/com/v1/domain/${out.slug}.com`, {
+        headers: { "user-agent": UA, accept: "application/rdap+json" },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (rDot.status === 404) out.dotComFree = true;
+      else if (rDot.status === 200) out.dotComFree = false;
+    } catch { /* ignore */ }
+  }
+  if (checkCerts && out.slug.length >= 5 && out.slug.length <= 28) {
+    try {
+      const rCrt = await fetch(`https://crt.sh/?q=${encodeURIComponent("%" + out.slug + "%")}&output=json&exclude=expired`, {
+        headers: { "user-agent": UA, accept: "application/json" },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (rCrt.ok) {
+        const rows = await rCrt.json();
+        const sinceIso = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
+        const certs = new Set();
+        for (const row of Array.isArray(rows) ? rows : []) {
+          const cn = String(row?.common_name || "").toLowerCase().replace(/^\*\./, "");
+          const nb = String(row?.not_before || "").slice(0, 10);
+          if (nb >= sinceIso && cn.includes(out.slug) && !PLATFORM_OWN.has(siteOf(cn))) certs.add(cn);
+        }
+        out.newCerts = Array.from(certs).slice(0, 5);
+      }
+    } catch { /* ignore */ }
+  }
+  return out;
+}
+
 export async function checkOneSerp(name, cfg) {
   const c = Object.assign(
     { query: "{q} codes", topN: 10, cdx: { enabled: true, maxDomains: 3, timeoutMs: 15000, gapMs: 1200 } },
@@ -336,6 +410,37 @@ export async function checkOneSerp(name, cfg) {
   const q = String(c.query || "{q} codes").replace("{q}", name);
   const m = measure(await serpHosts(q, c), c, name);
   const rec = Object.assign({ at: iso(), query: q }, m);
+  // 🆕 移植自 new-term-radar/radar/dotcom.py & sidelights.py：免费查精确 .com 是否未注册 + crt.sh 近 7 天新签发证书
+  const slug = slugOf(name);
+  if (slug.length >= 4 && slug.length <= 32) {
+    try {
+      const rDot = await fetch(`https://rdap.verisign.com/com/v1/domain/${slug}.com`, {
+        headers: { "user-agent": UA, accept: "application/rdap+json" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (rDot.status === 404) rec.dotComFree = true;
+      else if (rDot.status === 200) rec.dotComFree = false;
+    } catch { /* 网络超时留空，不猜 */ }
+  }
+  if (slug.length >= 5 && slug.length <= 28) {
+    try {
+      const rCrt = await fetch(`https://crt.sh/?q=${encodeURIComponent("%" + slug + "%")}&output=json&exclude=expired`, {
+        headers: { "user-agent": UA, accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (rCrt.ok) {
+        const rows = await rCrt.json();
+        const sinceIso = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
+        const certs = new Set();
+        for (const row of Array.isArray(rows) ? rows : []) {
+          const cn = String(row?.common_name || "").toLowerCase().replace(/^\*\./, "");
+          const nb = String(row?.not_before || "").slice(0, 10);
+          if (nb >= sinceIso && cn.includes(slug) && !PLATFORM_OWN.has(siteOf(cn))) certs.add(cn);
+        }
+        rec.newCerts = Array.from(certs).slice(0, 5);
+      }
+    } catch { /* crt.sh 限流频繁，跳过不报错 */ }
+  }
   // 🛑 CDX 只查**专用站**（`dedicatedHosts`）—— 我们要回答的是"**第一个为这个游戏建的站**
   //    什么时候出现"，通用媒体站（progameguides 等）的首次快照没有意义（它们对所有游戏都有页）。
   //    附带收益：请求量大降（多数条目的专用站是 0~1 个），Wayback 的限流压力随之变小。

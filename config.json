@@ -77,6 +77,18 @@
       "NZ",
       "IE"
     ],
+    "extraGeos": [
+      "NG",
+      "ZA",
+      "KE",
+      "PK",
+      "BD",
+      "IN",
+      "PH",
+      "SG",
+      "MY"
+    ],
+    "extraGeoMinVol": 1000,
     "latinOnly": true,
     "englishOnly": true,
     "backfillShare": 0.25,
@@ -95,6 +107,7 @@
       "itch": true,
       "poki": true,
       "crazygames": true,
+      "sitemaps": true,
       "console": false
     },
     "sourceLatinOnly": true,
@@ -408,6 +421,11 @@
     "cacheMax": 5000,
     "timeoutMs": 60000,
     "jsonMode": true
+  },
+  "aiRadar": {
+    "enabled": true,
+    "refreshHours": 6,
+    "sitemaps": false
   },
   "geoLabels": {
     "US": "美国",

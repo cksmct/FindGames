@@ -14,7 +14,7 @@ export const CAT = {
 
 // ── 噪音规则：给出"为什么这条对做站点的人没用"的短标签 ──
 const ADULT = /\b(porn|xxx|sex|nude|escort|onlyfans|xnxx|xvideos)\b/i;
-const WEATHER_WORDS = /\b(weather|rain|storm|typhoon|hurricane|monsoon|temperature|forecast|snow|flood|cyclone|heatwave)\b/i;
+const WEATHER_WORDS = /\b(weather|rain|storm|typhoon|hurricane|monsoon|temperature|forecast|snow|flood|cyclone|heatwave|earthquake|tsunami|wildfire|volcano|tornado|outbreak|e coli|bom melbourne)\b/i;
 const RE_ONE_TOKEN = /^[\p{L}\p{N}][\p{L}\p{N}'-]*$/u;
 
 const NOISE_RULES = [
@@ -65,10 +65,10 @@ const BETTING_BRAND =
   /\b(draftkings|fanduel|betmgm|bet365|william ?hill|pokerstars|bovada|caesars|pointsbet|betano|betway|1xbet|melbet|pin-?up|betfair|livescore|flashscore|sofascore)\b/i;
 // 体育媒体 / 联赛组织 —— 不是"新游戏作品"（实测漏网：cpbl[6,17,18]）
 const SPORTS_MEDIA =
-  /\b(espn|ncaa|cpbl|npb|kbo|premier league|la ?liga|serie a|bundesliga|eredivisie|mls|uefa|fifa ranking)\b/i;
+  /\b(espn|ncaa|cpbl|npb|kbo|premier league|la ?liga|serie a|bundesliga|eredivisie|mls|uefa|fifa ranking|europa conference league|championship table|star sports|nbc sports|sky sports|tennis scores|lol worlds|worlds 20\d\d|\w+ fc)\b/i;
 // 技术组件 / 评测媒体 —— 不是作品本体（实测漏网：denuvo[6]、gamestar[6]）
 // tcg/trading card 是实体集换卡（"pokemon cards" 类的热搜是买卡不是玩游戏）
-const NOT_A_WORK = /\b(denuvo|gamestar|ign|gamespot|polygon|kotaku|eurogamer|unreal engine|unity engine|dlss|fsr|ray ?tracing|tcg|trading card)\b/i;
+const NOT_A_WORK = /\b(denuvo|gamestar|ign|gamespot|polygon|kotaku|eurogamer|game informer|newsround|teesside live|warhammer community|secret lair|mtg booster|unreal engine|unity engine|dlss|fsr|ray ?tracing|tcg|trading card|cyberattack)\b/i;
 // 🆕 2026-09-27 扩闸（**实测清单**，来自「从零起飞」候选复盘）：这些词当时都进了 games.json，
 //   而且会被 +30 顶到榜首 —— 都是同一类漏网的补充，不是拍脑袋加词：
 //   `euromillions`（彩票品牌，原 GAMBLING 没收录）· `sportsbet`（连写，`\bbet\b` 匹配不到）
@@ -77,7 +77,7 @@ const NOT_A_WORK = /\b(denuvo|gamestar|ign|gamespot|polygon|kotaku|eurogamer|unr
 //   · `wordle hints` / `patch notes` / `promotion`（游戏**附属内容**，不是作品本体）。
 //   🛑 存量由既有「存量重筛」在本轮清掉（同一份 gameCandidate 判定，不用另写迁移）。
 const GAMBLING_EXTRA =
-  /\b(euromillions|euro ?millions|set for life|national lottery|thunderball|scratch ?cards?|sportsbet|fan ?duel|bet ?mgm|draft ?kings|paddy ?power|casino ?bonus|free ?spins?|slot ?machines?)\b/i;
+  /\b(euromillions|euro ?millions|set for life|national lottery|thunderball|scratch ?cards?|sportsbet|fan ?duel|bet ?mgm|draft ?kings|paddy ?power|casino ?bonus|free ?spins?|slot ?machines?|\w*lottery\w*|\w*lotto\w*|the lott|pick [34]|millionaire|unclaimed ticket|prizepicks|ladbrokes|dear result|mcdonalds monopoly|live ?scores?|itv win win)\b/i;
 const MEDIA_OUTLET =
   /\b(new ?york ?times|nytimes|washington ?post|the ?guardian|bbc|cnn|reuters|bloomberg|forbes|headlines?)\b/i;
 // 实测漏网 `paint news` / `nintendo switch news`：**「<词> news」这种新闻短语**一律不算游戏名
@@ -100,12 +100,14 @@ const FIXTURE_FORM =
 // 订阅服务 / 云游戏平台 —— 是服务，不是"新游戏作品"。
 // 实测 "xbox game pass" 会被收录，且它的分类是 [18,6]（不含 17），躲过了赛事规则。
 const SERVICE_ONLY =
-  /\b(xbox game ?pass|game ?pass|ps ?plus|playstation plus|nintendo switch online|switch online|ea play|geforce now|stadia|amazon luna)\b/i;
+  /\b(xbox game ?pass|game ?pass|ps ?plus|playstation plus|nintendo switch online|switch online|ea play|geforce now|stadia|amazon luna|xbox cloud gaming|playstation store|game stores|xbox disc to digital)\b/i;
 // 赛马 / 赛事（Google 有时归到 Games 分类）
-const HORSE_RACING = /\b(horse racing|racing disqualification|grand national|kentucky derby|race card|chess olympiad|olympiad 20\d\d)\b/i;
+const HORSE_RACING = /\b(horse racing|racing disqualification|grand national|kentucky derby|derby day|breeders'? cup|melbourne cup|cox plate|geelong cup|caulfield cup|flemington|randwick|ascot races|racing post|race card|chess olympiad|olympiad 20\d\d)\b/i;
 // 主机/外设本身不是"新游戏"
 const HARDWARE_ONLY =
-  /^(playstation( ?[3-5])?|ps ?[3-5]|xbox( series [xs])?|nintendo( switch( ?2)?)?|switch ?2|steam deck|graphics card|gpu)$/i;
+  /^((sony )?playstation( ?[3-6])?( pro)?|(sony )?ps ?[3-6]( pro)?|xbox( series( [xs])?| nano)?|nintendo( switch( ?2)?)?|switch ?2|steam deck|graphics card|gpu|anbernic\b.*)$/i;
+
+
 // 应用商店/发行平台本身不是游戏（Google 把它们归进 Games 分类，实测 "google play" 会被误收）
 const STORE_ONLY =
   /^(google play( ?store)?|play store|app ?store|microsoft store|steam( store)?|epic games( store)?|nintendo e?shop|itch\.io)$/i;
@@ -287,7 +289,7 @@ export function gameCandidate(item, opts = {}) {
   const inGameCat = cats.includes(CAT.GAMES);
   const platform = GAME_PLATFORMS.test(q);
   const signal = GAME_SIGNALS.test(q);
-  if (!inGameCat && !platform && !signal) return { ok: false, reason: "无游戏信号", weight: 0 };
+  if (!inGameCat && !platform) return { ok: false, reason: "无游戏信号", weight: 0 };
   let weight = 0;
   if (inGameCat) weight += 2;
   if (platform) weight += 2;
@@ -430,7 +432,23 @@ export const FEEDBACK_BOOST_PTS = 0;
 // Google 的 Rising 列表有已知问题：会混入同期爆红的**无关**词
 // （实测 GTA VI 的 rising 里有 kroger / helldivers / brain eating amoeba）。
 // Top 列表（最热门相关查询）质量高得多，所以只过滤 Rising，不动 Top。
-const STOP = new Set(["the", "and", "of", "for", "with", "vs", "de", "la", "el", "le", "les", "des", "und", "der"]);
+const STOP = new Set(["the", "and", "of", "for", "with", "vs", "de", "la", "el", "le", "les", "des", "und", "der", "in", "on", "to", "from", "by", "at"]);
+
+// 泛词表：单独命中其中一个泛词不足以证明该查询属于这款多词游戏
+const GENERIC_GAME_WORD = new Set([
+  "potato", "peel", "escape", "playtime", "simulator", "tycoon", "idle", "clicker",
+  "tower", "defense", "battle", "world", "story", "online", "mobile", "roblox",
+  "game", "games", "magic", "pixel", "block", "craft", "survival", "racing",
+  "driving", "hunting", "fishing", "cooking", "farming", "mining", "planet",
+  "project", "legend", "legends", "heroes", "hero", "clash", "war",
+  "wars", "arena", "quest", "chronicles", "empire", "kingdom", "island", "city",
+  "life", "obby", "rng", "piece", "anime", "box", "ball", "drop",
+  "run", "runner", "jump", "parkour", "mystery", "horror", "night", "dark",
+  "black", "white", "red", "blue", "green", "dead", "last", "first", "new",
+  "super", "ultra", "mega", "mini", "tiny", "big", "little", "good", "bad",
+]);
+
+const NON_GAME_REL_NOISE = /\b(society|literary|pie|recipe|recipes|soup|salad|mashed|baked|boiled|fried|calories|nutrition|novel|book|author|netflix|imdb|rotten tomatoes)\b/i;
 
 /** 把游戏名切成实词（长度 ≥3，去停用词；CJK 按空格切也一样work） */
 export function tokensOf(name) {
@@ -440,11 +458,49 @@ export function tokensOf(name) {
     .filter((t) => t.length >= 3 && !STOP.has(t));
 }
 
-/** 相关词是否至少含游戏名里的一个实词 */
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** 相关词是否真正属于该游戏（防跨界污染与其它游戏乱入） */
 export function relevantTo(word, tokens) {
-  if (!tokens || !tokens.length) return true; // 名字没有可用实词（如纯符号/短名），不过滤
-  const w = String(word || "").toLowerCase();
-  return tokens.some((t) => w.includes(t));
+  if (!tokens || !tokens.length) return true;
+  const w = String(word || "").toLowerCase().trim();
+  if (!w) return false;
+  if (NON_GAME_REL_NOISE.test(w)) return false;
+
+  const wTokens = new Set(w.split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+  const matched = tokens.filter((t) => wTokens.has(t) || (t.length >= 5 && w.includes(t)));
+  if (!matched.length) return false;
+
+  if (tokens.length === 1) {
+    const t0 = tokens[0];
+    const GAME_INTENT_RE = /\b(codes?|wiki|guide|tier\s*list|build|steam|roblox|release|update|gameplay|download|mod|script|discord|trello|map|boss|quest|characters?|weapons?|items?|walkthrough|review|price|ps5|xbox|switch|pc|ios|apk|game|badges?|obby)\b/i;
+    const COMMON_SINGLE_NOUN = /^(dogs?|cats?|cars?|fish|birds?|horses?|animals?|pets?|food|fruits?|potato|apple|banana|pizza|burger|coffee|house|home|room|hotel|hospital|school|prison|jail|mall|shop|store|market|bank|farm|park|zoo|city|town|village|island|world|earth|moon|sun|stars?|sky|space|ocean|sea|river|lake|forest|mountain|cave|desert|snow|rain|fire|water|wind|ice|gold|silver|iron|diamond|stone|rock|wood|paper|book|music|song|dance|movie|film|show|news|time|life|love|war|peace|king|queen|prince|princess|knight|ninja|pirate|zombie|vampire|ghost|demon|angel|dragon|monster|alien|robot|hero|villain|baby|kid|boy|girl|man|woman|family|friend|boss|work|job|money|cash|rich|poor|fast|slow|big|small|tall|short|long|high|low|hot|cold|warm|cool|dark|light|bright|black|white|red|blue|green|yellow|pink|purple|orange|brown|grey|gray|dead|alive|good|bad|evil|crazy|wild|free|lost|found|hidden|secret|magic|power|speed|jump|run|fly|swim|drive|ride|fight|shoot|kill|die|eat|drink|sleep|dream|play|win|lose|find|seek|hide|escape|survive|build|craft|mine|dig|fish|hunt|cook|bake|clean|wash|paint|draw|write|read)$/i;
+    if (COMMON_SINGLE_NOUN.test(t0) || GENERIC_GAME_WORD.has(t0) || t0.length <= 4) {
+      return GAME_INTENT_RE.test(w);
+    }
+    return matched.length === 1;
+  }
+
+  const seqRe = new RegExp(tokens.map(escapeRe).join("(?:[\\s\\-_]+\\w+){0,1}[\\s\\-_]+"), "i");
+  if (seqRe.test(w)) return true;
+
+  if (matched.length >= 2) {
+    const firstIdx = w.indexOf(matched[0]);
+    const secondIdx = w.indexOf(matched[1]);
+    if (firstIdx >= 0 && secondIdx > firstIdx) return true;
+  }
+
+  if (matched.length === 1) {
+    const t = matched[0];
+    if (t.length >= 6 && !GENERIC_GAME_WORD.has(t) &&
+        /\b(codes?|wiki|guide|tier\s*list|build|steam|roblox|release|update|gameplay|download|mod|script|discord|trello|map|boss|quest|characters?|weapons?|items?|walkthrough|review|price|ps5|xbox|switch|pc|ios|apk)\b/i.test(w)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /** 判断是否命中"与我相关"监控词 */

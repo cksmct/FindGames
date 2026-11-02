@@ -14,6 +14,7 @@
     "serve:log": "node src/run-logged.mjs serve src/serve.mjs",
     "publish:local": "node src/publish-local.mjs",
     "radar": "node src/collect.mjs --only-games",
+    "ai-radar": "node src/collect.mjs --only-ai",
     "watchlist": "node src/collect.mjs --only-watchlist",
     "roblox-snapshot": "node src/save-roblox-snapshot.mjs",
     "roblox-snapshot:push": "node src/save-roblox-snapshot.mjs --push",
