@@ -522,10 +522,10 @@ export async function enrichAiRadarDoc(rawDoc, cfg, { nowIso = iso(), prevDoc = 
     writeJson(cmpCachePath, cmpCache, true);
   }
 
-  // 8. 二级小基准复测（vs "watermark remover"）：专测 vs GPTs 为 0 的高信号工具/AI 词，区分“彻底零搜索伪需求”与“中小长尾刚需词”
+  // 8. 二级小基准复测（vs "heic to jpg"）：专测未达 GPTs 门槛的高信号工具/AI 词，区分“彻底零搜索伪需求”与“中小长尾刚需词”
   const smallCmpPath = dataPath(cfg, ".ai-small-compare.json");
   const smallCmpCache = readJson(smallCmpPath, {}) || {};
-  const smallBase = String((cfg.aiRadar && cfg.aiRadar.smallBenchmark) || "watermark remover").trim();
+  const smallBase = String((cfg.aiRadar && cfg.aiRadar.smallBenchmark) || "heic to jpg").trim();
   let smallDirty = false;
   const todoSmall = [];
   for (const lead of priorityLeads) {
@@ -542,7 +542,7 @@ export async function enrichAiRadarDoc(rawDoc, cfg, { nowIso = iso(), prevDoc = 
     const k = String(lead.term || "").toLowerCase().trim();
     if (!k) continue;
     const hit = smallCmpCache[k];
-    if (hit && hit.at && nowMs - new Date(hit.at).getTime() < cmpTtlMs) {
+    if (hit && hit.at && hit.with === smallBase && hit.timeframe === "today 1-m" && nowMs - new Date(hit.at).getTime() < cmpTtlMs) {
       const col = analyzeCompareCurve(hit, lead);
       hit.collision = col.collision;
       hit.collisionReason = col.reason || "";
@@ -580,6 +580,7 @@ export async function enrichAiRadarDoc(rawDoc, cfg, { nowIso = iso(), prevDoc = 
                 at: iso(),
                 with: smallBase,
                 geo,
+                timeframe: "today 1-m",
                 refScale: 0.25,
                 termPeak,
                 basePeak,

@@ -441,16 +441,16 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
 
   for (const it of priority) {
     const hit = cmpCache[it.key];
-    if (hit && hit.at && nowMs - Date.parse(hit.at) < ttlMs) {
+    if (hit && hit.at && hit.timeframe === "today 1-m" && nowMs - Date.parse(hit.at) < ttlMs) {
       const col = analyzeCompareCurve(hit, { name: it.name });
       hit.collision = col.collision;
       hit.collisionReason = col.reason || "";
       it.cmp = hit;
-    } else if (it.cmp && it.cmp.at && nowMs - Date.parse(it.cmp.at) < ttlMs) {
+    } else if (it.cmp && it.cmp.at && it.cmp.timeframe === "today 1-m" && nowMs - Date.parse(it.cmp.at) < ttlMs) {
       const col = analyzeCompareCurve(it.cmp, { name: it.name });
       it.cmp.collision = col.collision;
       it.cmp.collisionReason = col.reason || "";
-    } else if (todoCmp.length < 48) {
+    } else if (todoCmp.length < 40 && (it.canIframe || it.canIndependent || todoCmp.length < 24)) {
       todoCmp.push(it);
     }
   }
@@ -512,21 +512,22 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
   }
   if (cmpDirty) writeJson(cmpCachePath, cmpCache, true);
 
-  // 2. 二级小基准复测（vs "gimkit"）：对 vs GPTs = 0 的高优 H5 词再测小基准（每轮 20 条）
+  // 2. 二级小基准复测（vs "basket random"）：专测可独立自研/可合法 iframe 但未达 GPTs 门槛的 H5 新游（每轮 24 条）
   const smallCachePath = dataPath(cfg, ".minigames-small-cmp.json");
   const smallCache = readJson(smallCachePath, {}) || {};
-  const smallBase = "gimkit";
+  const smallBase = "basket random";
   const todoSmall = [];
   let smallDirty = false;
-  for (const it of priority) {
-    if (!it.cmp || Number(it.cmp.ratioPeak) !== 0) continue;
+  const smallCandidates = priority.filter((x) => x.canIframe || x.canIndependent);
+  for (const it of smallCandidates) {
+    if (evaluateSustainedDemand(it.cmp).ok) continue;
     const hit = smallCache[it.key];
-    if (hit && hit.at && nowMs - Date.parse(hit.at) < ttlMs) {
+    if (hit && hit.at && hit.with === smallBase && hit.timeframe === "today 1-m" && nowMs - Date.parse(hit.at) < ttlMs) {
       const col = analyzeCompareCurve(hit, { name: it.name });
       hit.collision = col.collision;
       hit.collisionReason = col.reason || "";
       it.smallCmp = hit;
-    } else if (todoSmall.length < 20) {
+    } else if (todoSmall.length < 24) {
       todoSmall.push(it);
     }
   }
@@ -592,15 +593,18 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
   const domTtlMs = 7 * 86400_000;
   let domDirty = false;
 
+  const GENERIC_SINGLE_WORD_RE = /^(hey|eggs|remember|ping|drift|dodge|delivery|bridge|bloom|peel|needle|pause|other|others|play|run|jump|drop|click|match|dash|rush|roll|fall|rise|grow|feed|hide|seek|find|push|pull|spin|flip|turn|move|stop|wait|walk|talk|look|read|draw|make|take|give|keep|hold|open|save|load|exit|back|next|home|help|info|more|less|best|good|cool|nice|fast|slow|high|dark|light|fire|ice|wind|rain|snow|star|moon|time|life|love|hate|fear|hope|wish|dream|soul|mind|body|hand|head|face|eyes|foot|food|water|house|room|door|road|city|town|king|queen|hero|boss|war|gun|car|bus|cat|dog|fish|bird|frog|duck|bear|wolf|lion|box|ball|cube|line|dot|spot|ring|coin|gold|gem|key|map|book|card|dice|word|name|code|hack|test|quiz|math|plus|zero|one|two|three|four|five|six|seven|eight|nine|ten)$/i;
   const verifiedItems = [];
   for (const it of items) {
-    const mainEv = evaluateSustainedDemand(it.cmp, { minRatioAvg: 0.08, minNonZeroRatio: 0.20, minNonZeroPoints: 6 });
-    const smallEv = evaluateSustainedDemand(it.smallCmp, { minRatioAvg: 0.12, minNonZeroRatio: 0.20, minNonZeroPoints: 6 });
+    const cleanName = String(it.name || "").trim();
+    const isGenericSingle = GENERIC_SINGLE_WORD_RE.test(cleanName) || (!/\s/.test(cleanName) && cleanName.length <= 7 && !/\d/.test(cleanName) && it.cmp && String(it.cmp.queryUsed || "").toLowerCase() === cleanName.toLowerCase());
+    const mainEv = isGenericSingle ? { ok: false, isSpikeNoise: false } : evaluateSustainedDemand(it.cmp, { minRatioAvg: 0.08, minNonZeroRatio: 0.20, minNonZeroPoints: 6 });
+    const smallEv = isGenericSingle ? { ok: false, isSpikeNoise: false } : evaluateSustainedDemand(it.smallCmp, { minRatioAvg: 0.10, minNonZeroRatio: 0.25, minNonZeroPoints: 6 });
     const mainOk = mainEv.ok;
     const smallOk = smallEv.ok;
     it.trendsVerified = mainOk || smallOk;
     it.sustained = mainOk ? mainEv : (smallOk ? smallEv : mainEv);
-    it.trendsTier = mainOk ? "gpts" : smallOk ? "small" : (mainEv.isSpikeNoise ? "spike_noise" : (it.cmp && Number(it.cmp.ratioPeak) === 0 ? "zero" : (it.cmp && it.cmp.collision ? "collision" : "untested")));
+    it.trendsTier = mainOk ? "gpts" : smallOk ? "small" : (isGenericSingle ? "collision" : (mainEv.isSpikeNoise ? "spike_noise" : (it.cmp && Number(it.cmp.ratioPeak) === 0 ? "zero" : (it.cmp && it.cmp.collision ? "collision" : "untested"))));
     if (it.trendsVerified) verifiedItems.push(it);
   }
 

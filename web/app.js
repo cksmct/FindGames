@@ -98,7 +98,7 @@
     siteView: "overview",
     pickTrack: "guide",
     tab: "pick", geo: "ALL", cat: "all", vol: 0, growth: 0,
-    noise: true, hotOpp: true, watch: false, q: "", rowsShown: 200, poolQ: "", poolMode: "buildable", gameSort: "first", pick: "all", pickSort: "verdict", pickQ: "",
+    noise: true, hotOpp: true, watch: false, q: "", rowsShown: 200, poolQ: "", poolMode: "buildable", gameSort: "first", pick: "todo", pickSort: "verdict", pickQ: "",
     gsrc: "all",
     watchSort: "assess", watchSrc: "all", watchQ: "", watchTba: false, aiSrc: "all", aiCat: "all", aiSort: "default", aiQ: "",
   };
@@ -268,28 +268,32 @@
     if (!COMPARE) return "";
     var c = g == null ? null : g.cmp;
     if (!c || c.ratioPeak == null) {
-      return '<div class="gmeta dim" title="共测：把候选与「' + esc(COMPARE) + '」放进同一次 Trends 请求后比峰值。' +
+      return '<div class="gmeta dim" title="共测：把候选与「' + esc(COMPARE) + '」放进同一次 Trends 请求后比均值。' +
         '本轮还没测到它（有界限速，覆盖是渐进的）">相对 ' + esc(COMPARE) + '：未测</div>';
     }
-    var col = analyzeCmpClient(c, g);
-    var tt = cmpTier(c.ratioPeak);
-    var zero = c.termPeak === 0 || c.ratioPeak === 0;
+    var ev = sustainedCmpClient(c, g, 0.08);
+    var col = ev.col || analyzeCmpClient(c, g);
+    var dispRatio = ev.ratioAvg != null ? ev.ratioAvg : c.ratioPeak;
+    var tt = cmpTier(dispRatio);
+    var zero = c.termPeak === 0 || c.ratioPeak === 0 || (ev.ratioAvg != null && ev.ratioAvg === 0);
+    var pct = ev.len ? Math.round(ev.nzRatio * 100) : 0;
     var why = zero
-      ? ((c.termHasData === false || c.hasData === false) ? "Google 未报告该词（7天零搜索）" : "被整数刻度取整（<0.5%同组峰值）")
+      ? ((c.termHasData === false || c.hasData === false) ? "Google 未报告该词（零搜索）" : "被整数刻度取整（均值≈0）")
       : col.collision === "generic"
         ? "⚠️ 疑似泛词撞名（" + col.reason + "）"
-        : col.collision === "single_spike"
-          ? "⚠️ 单点采样噪点（仅1时段非零）"
-          : tt.t;
-    var tip = "峰值 " + c.ratioPeak + "× · 周均 " + (c.ratioAvg == null ? "—" : c.ratioAvg + "×") +
+        : (col.collision === "single_spike" || ev.spike)
+          ? "⚠️ 稀疏毛刺（非零仅 " + pct + "% · 均值≈0）"
+          : ("持续 " + pct + "% · " + tt.t);
+    var tip = "均值 " + (ev.ratioAvg == null ? "—" : ev.ratioAvg + "×") + "（峰值 " + c.ratioPeak + "× · 非零 " + ev.nz + "/" + ev.len + " = " + pct + "%）" +
       (c.queryUsed ? " · 查询词：「" + c.queryUsed + "」" : "") +
       "（" + String(c.at || "").slice(0, 10) + " 测）\n同一次 Trends 请求里的共享 0~100 整数刻度" +
-      (col.collision ? "\n⚠️ 碰撞检测：" + col.reason : "");
+      (col.collision ? "\n⚠️ 碰撞检测：" + col.reason : "") +
+      (ev.spike ? "\n⚠️ 稀疏毛刺：大部分时间搜索量为 0，Google Trends 网页版均值近乎为 0" : "");
     var dualChart = (c.series && c.series.length > 1 && c.baseSeries && c.baseSeries.length > 1)
       ? '<div style="margin-top:4px;">' + sparkCompare(c.series, c.baseSeries, c.refScale || 0.1) + "</div>"
       : "";
-    var cls = zero ? "wk-cmp z" : col.collision ? "wk-cmp warn" : tt.k === "t4" ? "wk-cmp hi" : "wk-cmp";
-    return '<div class="gmeta cmp-box" title="' + esc(tip) + '"><span class="' + cls + '">📊 相对 ' + esc(COMPARE) + "：<b>" + esc(c.ratioPeak + "×") +
+    var cls = zero ? "wk-cmp z" : (col.collision || ev.spike) ? "wk-cmp warn" : tt.k === "t4" ? "wk-cmp hi" : "wk-cmp";
+    return '<div class="gmeta cmp-box" title="' + esc(tip) + '"><span class="' + cls + '">📊 均值 vs ' + esc(COMPARE) + "：<b>" + esc(dispRatio + "×") +
       '</b> <i class="dim">' + esc(why) + "</i></span>" + dualChart + "</div>";
   }
   var COMPARE = "";
@@ -1625,18 +1629,35 @@
           "）—— 需求在退潮，先别投产能",
       };
     }
-    // 🆕 小基准刻度（2026-09-25）：连"已知最小行情"的参照词都比不过 → 快速否定。
-    //    🛑 仅对无官方平台强体量的条目生效！像 Ragdoll Sandbox（Roblox 在线 1.1 万、访问 776 万）已有确凿官方高热度，
-    //    不能因为在 Trends 上跟 blooket（10万+教育大词）同组取整为 0 就被误杀！
+    // 🆕 小基准刻度 + Google 零搜索硬门禁：
+    //    站内体量高（如 Roblox 访问 2000 万）≠ 有人在 Google 搜它！
+    //    如果 Google Trends 实测 0 搜索且低于最小参照词，绝不允许标「值得做」排在前面误导建 SEO 站。
     var hasStrongPlatformDemand = (st.playing != null && st.playing >= 300) ||
       (st.visits != null && st.visits >= 1e6) ||
       (st.reviews != null && st.reviews >= 200) ||
       (st.ratings != null && st.ratings >= 1000);
+    var cmpSustained = g.cmp ? sustainedCmpClient(g.cmp, g, 0.08) : null;
+    var cmpConfirmedZero = Boolean(g.cmp && (g.cmp.termHasData === false || Number(g.cmp.ratioPeak) === 0));
     if (g.baseline && g.baseline.floor && !hasStrongPlatformDemand) {
       return {
         k: "no", t: "需求低于最小参照",
         why: "7 天搜索峰值 " + g.baseline.termPeak + " 低于参照词「" + (g.baseline.floorRef || "基准") + "」（峰值 " +
           g.baseline.floorPeak + "，同一请求共享尺度）—— 连最小可行情都够不到，几乎确定没法做",
+      };
+    }
+    if ((g.baseline && g.baseline.floor && (!cmpSustained || !cmpSustained.ok)) || (cmpConfirmedZero && (!g.baseline || g.baseline.floor))) {
+      return {
+        k: "warn", t: "站内热但 Google 零搜索（慎建 SEO 站）",
+        why: "虽然平台站内有一定热度，但 Google Trends 实测 vs GPTs 为 0×" +
+          (g.baseline && g.baseline.floor ? "且低于最小参照词" : "") +
+          " —— 说明玩家几乎不去 Google 搜该词，建 SEO 攻略站大概率没有自然搜索流量",
+      };
+    }
+    if (cmpSustained && cmpSustained.spike) {
+      var spPct = cmpSustained.len ? Math.round(cmpSustained.nzRatio * 100) : 0;
+      return {
+        k: "warn", t: "稀疏毛刺（均值 " + (cmpSustained.ratioAvg == null ? "0" : cmpSustained.ratioAvg) + "× · 非零仅 " + spPct + "%）",
+        why: "Google Trends 仅极少数时段有偶发毛刺（" + cmpSustained.nz + "/" + cmpSustained.len + " 点非零），均值远低于持续需求门槛 —— 网页版查看接近 0，不建议优先建站",
       };
     }
     // 🆕 绝对需求地板（2026-09-25）：平台计数低于下限 → 硬 no。可测但不够，不是"未测"。
@@ -3127,10 +3148,11 @@
     if (state.watchSrc !== "all" && it.source !== state.watchSrc) return false;
     if (state.watchQ && String(it.name).toLowerCase().indexOf(state.watchQ) < 0) return false;
     if (state.watchOnlyVol) {
-      if (!it.cmp || !(Number(it.cmp.ratioPeak) > 0) || analyzeCmpClient(it.cmp, it).collision) return false;
+      if (!sustainedCmpClient(it.cmp, it, 0.08).ok) return false;
     }
-    // 未定档默认折叠：它们无法按日期排序，堆在最前面只会淹掉有日期的条目
-    if (!state.watchTba && it.releaseInDays == null && !(state.watchSort === "assess" && it.assess && it.assess.band && it.assess.band.k === "go")) return false;
+    // 真·未发售/内测 Roblox 潜伏条目（DevForum/预告）默认放行显示，不再藏在「显示未定档」开关后面
+    var isPreReleaseRoblox = it.source === "roblox" && !it.officialFresh;
+    if (!state.watchTba && it.releaseInDays == null && !isPreReleaseRoblox && !(state.watchSort === "assess" && it.assess && it.assess.band && it.assess.band.k === "go")) return false;
     return true;
   }
 
@@ -3224,9 +3246,6 @@
   }
 
   function watchCmpCell(it) {
-    if (it.source === "appstore") {
-      return "<span class=\"dim\" title=\"这一支是已上架的新上架手游，不属于潜伏标的 → 不做 vs 基准词共测\">—</span>";
-    }
     var c = it.cmp;
     if (!c) {
       return "<span class=\"dim\" title=\"共测按预算逐轮铺满，这条本轮还没轮到 —— 未测 ≠ 没有需求\">未测</span>";
@@ -3299,7 +3318,8 @@
     if (it.linkRejected) bits.push("⚠️ 归属不符：" + esc(it.linkRejected));
     if (it.live && it.liveStats) bits.push("访问 " + fmtCount(it.liveStats.visits) + " · 在线 " + fmtCount(it.liveStats.playing));
     var src = it.source === "roblox"
-      ? "Roblox · " + esc(it.list || "BloxInformer") + (it.dataAt ? "（数据 " + String(it.dataAt).slice(0, 16).replace("T", " ") + "）" : "")
+      ? (it.officialFresh ? '<span class="tag" style="background:rgba(88,166,255,.15);color:#79c0ff;margin-right:4px;">🚀 刚上线新游</span>' : '<span class="tag" style="background:rgba(163,113,247,.2);color:#d2a8ff;margin-right:4px;">🔮 发售前/内测潜伏</span>') +
+        "Roblox · " + esc(it.list || "潜伏源") + (it.dataAt ? "（" + String(it.dataAt).slice(0, 10) + "）" : "")
       : it.source === "appstore"
         ? "iOS · " + esc(it.list || "新上架") + (it.rank ? " #" + it.rank : "") + (it.geo ? " · " + esc(it.geo) : "")
         : "Steam" + (it.list ? " · " + esc(it.list) : "") + (it.rank ? " 愿望单#" + it.rank : "") +

@@ -391,9 +391,10 @@
       "rateLimitStop": 2,
       "sources": [
         "steam",
-        "roblox"
+        "roblox",
+        "appstore"
       ],
-      "onlyUnreleased": true,
+      "onlyUnreleased": false,
       "refScale": 0.1
     }
   },

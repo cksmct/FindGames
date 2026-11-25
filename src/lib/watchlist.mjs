@@ -593,6 +593,7 @@ export async function buildWatchlist(cfg, session) {
         matchType: g.matchType || (g.officialFresh ? "official" : ""),
         matchConfidence: g.matchConfidence || (g.officialFresh ? "high" : ""),
         linkRejected: g.linkRejected || "",
+        officialFresh: Boolean(g.officialFresh),
         live: g.officialFresh ? false : !!g.live,
         liveStats: g.officialFresh ? { playing: g.playing || 0, visits: g.visits || 0 } : (g.liveStats || null),
         dataAt: rbxUpcoming.snapshotAt,
@@ -661,7 +662,8 @@ export async function buildWatchlist(cfg, session) {
       dataAt: rbxUpcoming.snapshotAt,
       source: rbxUpcoming.source,
       sourceLabel: rbxUpcoming.source.startsWith("direct") ? "直连实时抓取"
-        : rbxUpcoming.source.startsWith("official") ? "Roblox 官方实时新游接口 (Up-and-Coming)"
+        : rbxUpcoming.source === "official:hybrid-prerelease" ? "混合潜伏通道（DevForum内测 + 未发售预告 + 官方新游）"
+          : rbxUpcoming.source.startsWith("official") ? "Roblox 官方实时新游接口 (Up-and-Coming)"
           : rbxUpcoming.source.startsWith("local") ? "本地导入的页面"
             : rbxUpcoming.source.startsWith("wayback") ? "Wayback 存档（直连失败时的兜底）"
               : "旧缓存（所有通道都失败）",

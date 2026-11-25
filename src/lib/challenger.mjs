@@ -543,16 +543,90 @@ export async function runChallengerRadar(cfg, { force = false } = {}) {
   }
   if (cmpDirty) writeJson(cmpCachePath, cmpCache, true);
 
+  // 漏斗 2.5：工具 / AI / 泛Web 赛道分级小基准复测（vs "heic to jpg"，today 1-m 按天均值 ≥ 0.10× 且非零 ≥ 30%）
+  // 解决 GPTs 标尺过大导致细分刚需工具词被一刀切误杀的问题，同时严防 0 搜索伪需求
+  const smallBase = "heic to jpg";
+  const smallCachePath = dataPath(cfg, ".challenger-small-cmp.json");
+  const smallCache = readJson(smallCachePath, {}) || {};
+  let smallDirty = false;
+  const todoSmall = [];
+  for (const it of pool) {
+    if (it.track !== "tool" && it.track !== "ai" && it.track !== "general") continue;
+    if (evaluateSustainedDemand(it.cmp).ok) continue;
+    const k = it.term.toLowerCase();
+    const hit = smallCache[k];
+    if (hit && hit.at && hit.with === smallBase && hit.timeframe === "today 1-m" && nowMs - Date.parse(hit.at) < cmpTtlMs) {
+      it.smallCmp = hit;
+    } else if (todoSmall.length < 24) {
+      todoSmall.push(it);
+    }
+  }
+  if (todoSmall.length > 0) {
+    try {
+      const sess = await createSession(geo);
+      if (sess) {
+        for (let i = 0; i < todoSmall.length; i += 4) {
+          const group = todoSmall.slice(i, i + 4);
+          const queries = group.map((x) => buildCompareQuery(x.term, "ai"));
+          try {
+            const d = await fetchCompareGroup(sess, queries.concat(smallBase), geo, { timeframe: "today 1-m", sampleEveryHours: 1 });
+            const baseSeries = d.seriesByTerm[smallBase] || [];
+            const basePeak = baseSeries.length ? Math.max(...baseSeries) : 0;
+            const baseAvg = baseSeries.length ? baseSeries.reduce((a, b) => a + b, 0) / baseSeries.length : 0;
+            for (let idx = 0; idx < group.length; idx++) {
+              const it = group[idx];
+              const qUsed = queries[idx];
+              const s = d.seriesByTerm[qUsed] || [];
+              const termPeak = s.length ? Math.max(...s) : 0;
+              const termAvg = s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0;
+              const ratioPeak = basePeak > 0 ? Number((termPeak / basePeak).toFixed(3)) : null;
+              const ratioAvg = baseAvg > 0 ? Number((termAvg / baseAvg).toFixed(3)) : null;
+              const rec = {
+                name: it.term,
+                queryUsed: qUsed,
+                at: iso(),
+                with: smallBase,
+                geo,
+                timeframe: "today 1-m",
+                refScale: 0.15,
+                termPeak,
+                basePeak,
+                points: s.length,
+                ratioPeak,
+                ratioAvg,
+                termHasData: d.hasDataByTerm[qUsed] ?? null,
+                series: s,
+                baseSeries,
+              };
+              const col = analyzeCompareCurve(rec, { name: it.term });
+              rec.collision = col.collision;
+              rec.collisionReason = col.reason || "";
+              smallCache[it.term.toLowerCase()] = rec;
+              it.smallCmp = rec;
+              smallDirty = true;
+            }
+          } catch (e) {
+            if (/429/.test(String(e.message))) break;
+          }
+          await sleep(1800);
+        }
+      }
+    } catch (e) {
+      log("dim", `  challenger 小基准补测跳过: ${e.message}`);
+    }
+  }
+  if (smallDirty) writeJson(smallCachePath, smallCache, true);
+
   // 严格筛出通过「持续均值需求验证」的候选池（彻底消灭单小时毛刺假阳性）
   const demandVerified = pool.filter((it) => {
     const mainEv = evaluateSustainedDemand(it.cmp, { minRatioAvg: 0.08, minNonZeroRatio: 0.20, minNonZeroPoints: 6 });
-    const smallEv = evaluateSustainedDemand(it.smallCmp, { minRatioAvg: 0.12, minNonZeroRatio: 0.20, minNonZeroPoints: 6 });
-    const hotGenOk = it.track === "general" && (it.trendsVol || 0) >= 500 && (!it.cmp || mainEv.ok);
+    const smallEv = evaluateSustainedDemand(it.smallCmp, { minRatioAvg: 0.10, minNonZeroRatio: 0.30, minNonZeroPoints: 8 });
+    const hotGenOk = it.track === "general" && (it.trendsVol || 0) >= 500 && (!it.cmp || mainEv.ok || smallEv.ok);
     if (mainEv.ok) {
       it.demandProof = `均值 vs GPTs ${mainEv.ratioAvg}×（持续 ${Math.round(mainEv.nonZeroRatio * 100)}%）`;
       it.sustained = mainEv;
     } else if (smallEv.ok) {
-      it.demandProof = `均值 vs 小基准 ${smallEv.ratioAvg}×（持续 ${Math.round(smallEv.nonZeroRatio * 100)}%）`;
+      it.demandProof = `均值 vs ${it.smallCmp.with || smallBase} ${smallEv.ratioAvg}×（持续 ${Math.round(smallEv.nonZeroRatio * 100)}%）`;
       it.sustained = smallEv;
     } else if (hotGenOk) {
       it.demandProof = `热搜量 ${it.trendsVol} (+${it.trendsGrowth || 0}%)`;

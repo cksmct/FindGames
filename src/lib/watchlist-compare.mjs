@@ -32,8 +32,8 @@ const DEFAULTS = {
   ttlDays: 7,
   gapMs: 2500,
   rateLimitStop: 2,
-  sources: ["steam", "roblox"],
-  onlyUnreleased: true,
+  sources: ["steam", "roblox", "appstore"],
+  onlyUnreleased: false,
   refScale: 0.1,
 };
 
@@ -161,8 +161,8 @@ export async function enrichWatchlistCompare(cfg, session, items, opts = {}) {
     out.batches++;
     try {
       const d = await fetchCompareGroup(session, queries.concat(c.baseline), geo, {
-        timeframe: (cfg.games && cfg.games.timeframe) || "now 7-d",
-        sampleEveryHours: (cfg.games && cfg.games.sampleEveryHours) || 4,
+        timeframe: "today 1-m",
+        sampleEveryHours: 1,
       });
       const baseSeries = d.seriesByTerm[c.baseline] || [];
       const basePeak = peakOf(baseSeries);

@@ -37,7 +37,7 @@ const DEFAULTS = {
 const cfgOf = (cfg) => Object.assign({}, DEFAULTS, (cfg && cfg.watchlist && cfg.watchlist.robloxUpcoming) || {});
 
 /** 解析器结构版本：改了字段/解析策略就 +1，让旧缓存自动作废（否则要等 TTL 过期才生效） */
-const PARSER_VERSION = 5;
+const PARSER_VERSION = 6;
 
 /**
  * 平衡括号扫描（跳过字符串内部），返回与 s[start] 配对的结束下标。
@@ -496,6 +496,113 @@ export async function fetchRobloxOfficialFresh(maxItems = 50) {
   });
 }
 
+/**
+ * 真·发售前/内测潜伏通道：Roblox 官方开发者论坛 DevForum (#creations-feedback)
+ * 实时抓取高赞开发预览/内测帖里的 roblox.com/games/<placeId> 链接，再调官方 API 反查精确游戏名与体量（0 天延迟）。
+ */
+export async function fetchRobloxDevForumPreRelease(maxItems = 25) {
+  const urls = [
+    "https://devforum.roblox.com/c/help-and-feedback/creations-feedback/l/top.json?period=monthly",
+    "https://devforum.roblox.com/c/help-and-feedback/creations-feedback/l/latest.json",
+  ];
+  const seenTopic = new Set();
+  const topics = [];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      for (const t of (j.topic_list && j.topic_list.topics) || []) {
+        if (!t || !t.id || t.pinned || seenTopic.has(t.id)) continue;
+        seenTopic.add(t.id);
+        if ((t.like_count || 0) < 3 && (t.views || 0) < 60) continue;
+        topics.push(t);
+      }
+    } catch { /* ignore */ }
+  }
+  topics.sort((a, b) => ((b.like_count || 0) * 3 + (b.views || 0) * 0.05) - ((a.like_count || 0) * 3 + (a.views || 0) * 0.05));
+
+  const placeMap = new Map();
+  for (const t of topics.slice(0, 26)) {
+    if (placeMap.size >= maxItems) break;
+    try {
+      const r = await fetch(`https://devforum.roblox.com/t/${t.id}.json`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const cooked = (j.post_stream && j.post_stream.posts && j.post_stream.posts[0] && j.post_stream.posts[0].cooked) || "";
+      const m = cooked.match(/https?:\/\/(?:www\.)?roblox\.com\/games\/(\d+)/i);
+      if (m && !placeMap.has(m[1])) {
+        placeMap.set(m[1], {
+          placeId: m[1],
+          topicUrl: `https://devforum.roblox.com/t/${t.slug}/${t.id}`,
+          likes: t.like_count || 0,
+          views: t.views || 0,
+          createdAt: t.created_at || "",
+        });
+      }
+    } catch { /* ignore */ }
+  }
+  if (!placeMap.size) return [];
+
+  const uidToMeta = new Map();
+  for (const [pid, meta] of placeMap.entries()) {
+    try {
+      const r = await fetch(`https://apis.roblox.com/universes/v1/places/${pid}/universe`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j && j.universeId) uidToMeta.set(Number(j.universeId), meta);
+    } catch { /* ignore */ }
+  }
+  const uids = Array.from(uidToMeta.keys());
+  if (!uids.length) return [];
+
+  const details = [];
+  for (let i = 0; i < uids.length; i += 50) {
+    try {
+      const r = await fetch(`https://games.roblox.com/v1/games?universeIds=${uids.slice(i, i + 50).join(",")}`, {
+        headers: { "user-agent": UA },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (Array.isArray(j.data)) details.push(...j.data);
+    } catch { /* ignore */ }
+  }
+
+  const now = Date.now();
+  return details
+    .filter((d) => {
+      if (!d || !d.name || !d.rootPlaceId) return false;
+      const ageD = d.created ? (now - Date.parse(d.created)) / 86400000 : 0;
+      return ageD <= 180 || (d.visits || 0) < 200000;
+    })
+    .map((d) => {
+      const meta = uidToMeta.get(Number(d.id)) || {};
+      const pageUrl = `https://www.roblox.com/games/${d.rootPlaceId}`;
+      const groupUrl = d.creator && d.creator.type === "Group" && d.creator.id
+        ? `https://www.roblox.com/groups/${d.creator.id}`
+        : "";
+      const genres = [d.genre_l1 || d.genre || "", d.genre_l2 || ""].filter((x) => x && x !== "All");
+      return {
+        id: "devforum:" + String(d.id),
+        name: String(d.name).trim(),
+        statuses: [{ label: `内测/预告潜伏 (DevForum ${meta.likes || 0}赞)` }],
+        genres: genres.length ? genres : ["Roblox"],
+        developer: (d.creator && d.creator.name) || "",
+        platforms: [{ label: "Roblox" }],
+        releaseTimestamp: null,
+        releaseDateLabel: "内测/预告中 (TBA)",
+        robloxLink: pageUrl,
+        permalink: meta.topicUrl || pageUrl,
+        social: { robloxGroup: groupUrl, discord: "", youtube: "", tiktok: "" },
+        officialFresh: false,
+        universeId: d.id,
+        playing: d.playing || 0,
+        visits: d.visits || 0,
+      };
+    });
+}
+
 /** 取「最近一次快照」：`/web/2/<url>` 会跳到真正的快照，时间戳在跳转后的 URL 里 */
 export async function fetchWaybackLatest(pageUrl = PAGE) {
   const { text, url } = await getText("http://web.archive.org/web/2/" + pageUrl, "wayback-latest");
@@ -640,18 +747,54 @@ export async function loadRobloxUpcoming(cfg) {
     diag.push({ ch: "direct", ok: false, info: "robloxUpcoming.directFetch=false（配置关掉了直连）" });
   }
 
-  // ③.5 官方实时新游/测试服通道（BloxInformer 被 CF 403 拦截时，优先走 Roblox 官方 API，0 天延迟）
+  // ③.5 混合实时潜伏通道（DevForum 实时内测/预告 + BloxInformer 未发售留存 + Roblox 官方实时新游，0 天延迟）
   try {
-    const raw = await fetchRobloxOfficialFresh(w.maxItems || 60);
+    const [devForumItems, freshItems] = await Promise.all([
+      fetchRobloxDevForumPreRelease(25).catch((e) => { log("dim", `  DevForum 潜伏跳过: ${e.message}`); return []; }),
+      fetchRobloxOfficialFresh(w.maxItems || 60).catch((e) => { log("dim", `  Roblox Explore 跳过: ${e.message}`); return []; }),
+    ]);
+
+    // 从本地 BloxInformer 文件中仅保留真正「尚未发售/TBA/未取消」的大作（如 2026/2027 预告）
+    let biUnreleased = [];
+    try {
+      if (fs.existsSync(overrideFile)) {
+        const html = fs.readFileSync(overrideFile, "utf8");
+        const parsed = parseBloxInformer(html).games;
+        biUnreleased = parsed.filter((g) => {
+          const stText = (g.statuses || []).map((x) => (x && x.label) || "").join(" ");
+          if (/cancelled|released/i.test(stText)) return false;
+          const norm = normalizeEntry(g, now);
+          return norm.releaseInDays == null || norm.releaseInDays >= 0;
+        });
+      }
+    } catch { /* ignore */ }
+
+    const merged = [];
+    const seenName = new Set();
+    for (const arr of [devForumItems, biUnreleased, freshItems]) {
+      for (const it of arr) {
+        const k = String((it && it.name) || "").trim().toLowerCase();
+        if (!k || seenName.has(k)) continue;
+        seenName.add(k);
+        merged.push(it);
+      }
+    }
+
+    if (!merged.length) throw new Error("混合通道未获取到任何 Roblox 条目");
     const snapshotAt = iso();
-    save(raw, snapshotAt, "official:roblox-explore");
-    diag.push({ ch: "official:roblox-explore", ok: true, info: "Roblox 官方实时新游榜 " + raw.length + " 条（≤45天新游/Beta）" });
-    log("ok", `  Roblox 潜伏/新游：BloxInformer 受限，已自动切换至 Roblox 官方实时接口（${raw.length} 条最新新游，0 天延迟）`);
-    return { items: raw, snapshotAt, source: "official:roblox-explore", stale: false, diag };
+    save(merged, snapshotAt, "official:hybrid-prerelease");
+    const preCnt = devForumItems.length + biUnreleased.length;
+    diag.push({
+      ch: "official:hybrid-prerelease",
+      ok: true,
+      info: `真·未发售/内测潜伏 ${preCnt} 条（DevForum ${devForumItems.length} + 未发售预告 ${biUnreleased.length}）+ 官方实时新游 ${freshItems.length} 条`,
+    });
+    log("ok", `  Roblox 混合潜伏通道：真·未发售/内测潜伏 ${preCnt} 条（DevForum ${devForumItems.length} + 未发售预告 ${biUnreleased.length}）+ 官方实时新游 ${freshItems.length} 条（0 天延迟）`);
+    return { items: merged, snapshotAt, source: "official:hybrid-prerelease", stale: false, diag };
   } catch (e) {
     lastErr = e;
-    diag.push({ ch: "official:roblox-explore", ok: false, info: e.message });
-    log("warn", `  Roblox 官方实时接口失败（${e.message}），继续尝试 Wayback 兜底`);
+    diag.push({ ch: "official:hybrid-prerelease", ok: false, info: e.message });
+    log("warn", `  Roblox 混合潜伏通道失败（${e.message}），继续尝试 Wayback 兜底`);
   }
 
   // ④ Wayback 兜底：三条通道依次试（实测稳定性 直链 > 最近快照入口 > CDX）

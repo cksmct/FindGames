@@ -519,8 +519,8 @@ export async function enrichCompare(items, session, cfg) {
     out.batches++;
     try {
       const d = await fetchCompareGroup(session, queries.concat(base), geo, {
-        timeframe: g.timeframe || "now 7-d",
-        sampleEveryHours: g.sampleEveryHours || 4,
+        timeframe: "today 1-m",
+        sampleEveryHours: 1,
       });
       const baseSeries = d.seriesByTerm[base] || [];
       const basePeak = peakOf(baseSeries);
