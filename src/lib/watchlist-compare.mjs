@@ -66,6 +66,8 @@ export function needsCompare(it, cache, c, now) {
   const rec = cache.items[keyOf(it.name)];
   if (!rec || !rec.at) return true;
   if (String(rec.with || "") !== String(c.baseline || "")) return true;
+  const expectedQ = buildCompareQuery(it.name, "game");
+  if (expectedQ !== it.name && rec.queryUsed !== expectedQ && analyzeCompareCurve(rec, it).collision === "generic") return true;
   // Trends 直接拒词（HTTP 400）不是「未测」，而是「测不了」→ 30 天内不再为它花请求
   if (rec.blocked) return now - new Date(rec.at).getTime() >= 30 * 86400000;
   return now - new Date(rec.at).getTime() >= (c.ttlDays || 7) * 86400000;

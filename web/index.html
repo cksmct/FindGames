@@ -29,9 +29,11 @@
 
 <nav id="tabs">
   <button data-tab="pick" class="on">🎯 建站推荐</button>
+  <button data-tab="challenger">⚔️ 反超机会</button>
   <button data-tab="watch">🚀 潜伏列表</button>
   <button data-tab="ai">🤖 AI &amp; 工具新词</button>
   <button data-tab="hot">🔥 实时热词</button>
+  <button data-tab="site">📈 站点数据</button>
   <details class="nav-more" id="nav-more">
     <summary>📦 词库与留档 ▾</summary>
     <div class="nav-more-menu">
@@ -52,7 +54,8 @@
       <span class="group" id="growth-bar"></span>
       <input id="search" type="search" placeholder="搜索词…" />
       <button id="watch-btn" class="toggle">★ 只要监控词</button>
-      <button id="noise-btn" class="toggle">🔇 隐藏噪音</button>
+      <button id="noise-btn" class="toggle on">🔇 隐藏噪音</button>
+      <button id="opp-btn" class="toggle on" title="优先把突发非噪音新词、工具、游戏、科技/AI 词顶到前排；关闭后按纯搜索量排">🎯 建站新词优先</button>
       <button id="csv-btn" class="ghost">导出当前 CSV</button>
     </div>
   </section>
@@ -76,11 +79,8 @@
     </div>
     <p class="hint">识别到的是<b>新游戏名（作品本体）</b>，不是攻略词。曲线是该游戏<b>被发现时点</b>的 7 天搜索热度快照（相对值 0-100）。
       想找可做页面的攻略词（xxx codes / tier list 之类），请去<b>「关键词池」</b>。<br />
-      ⚠️ 每张卡的曲线是<b>按该词自己峰值归一化</b>的（峰值恒 100），所以<b>卡片之间不能比高低</b> ——
-      要比大小只能点「查看趋势」出去看（同尺度对比曾做过，实测 2/3 命中 0 → 已回退，见 README）。<br />
-      <b>这一页只回答「发现了什么」</b>（按发现时间/信号/分数排）；<b>「哪个值得做」在 🎯 建站推荐</b> ——
-      两页是<b>同一批数据</b>（`data/games.json`）的两种视图。平台按钮上直接写着各来源的条数：
-      Roblox 通常最多（候选量高一个数量级），不想看它就直接点别的平台。</p>
+      每张卡片同时展示发现时点的 7 天热度快照与底部 <b>📊 相对 GPTs 同尺度双线对比</b>。<br />
+      <b>这一页只回答「发现了什么」</b>（默认按发现日期分桶、同日内高信号优先）；<b>「哪个值得做」在 🎯 建站推荐</b> —— 两页是<b>同一批数据</b>（<code>data/games.json</code>）的两种视图。</p>
     <details class="rules" id="rules-games"><summary>📖 这个分数是什么（雷达分 ≠ 可做性）</summary><div id="rules-games-body" class="rules-body"></div></details>
     <div class="fbar" id="game-src">
       <span class="group">
@@ -109,9 +109,15 @@
 
   <section id="panel-pick">
     <div class="fbar subview-bar">
-      <span class="group">
-        <button type="button" class="on" data-goto-tab="pick">🌟 精选建站推荐（可做性决策）</button>
-        <button type="button" data-goto-tab="games">📡 全部新游流水线（近 90 天新发现）</button>
+      <span class="group" id="pick-track">
+        <button type="button" data-ptrack="guide" class="on">📖 游戏攻略 / Wiki 站</button>
+        <button type="button" data-ptrack="minigame">🕹️ 在线小游戏站</button>
+        <button type="button" data-ptrack="tool">🛠️ 实用工具 / 计算器站</button>
+        <button type="button" data-ptrack="ai">🤖 AI 垂直应用站</button>
+      </span>
+      <span class="group" style="margin-left:auto;">
+        <button type="button" class="on" data-goto-tab="pick">🌟 精选建站推荐</button>
+        <button type="button" data-goto-tab="games">📡 全部新游流水线</button>
       </span>
     </div>
     <p class="hint">按<b>建站可做性</b>排序：<b>需求规模</b>（访问量／在线人数，越大越好）
@@ -131,6 +137,21 @@
         <button data-pick="nocomp">🔍 竞争待核查</button>
         <button data-pick="lead">🚀 首发窗口</button>
       </span>
+      <span class="group" id="mg-mode" style="display:none;">
+        <button data-mgmode="all" class="on">全部模式</button>
+        <button data-mgmode="independent">🛠️ 可独立做游戏</button>
+        <button data-mgmode="iframe">🖼️ 可直接 iframe 嵌套</button>
+      </span>
+      <span class="group" id="mg-src" style="display:none;">
+        <button data-mgsrc="all" class="on">全部 H5</button>
+        <button data-mgsrc="gamedistribution">GameDistribution</button>
+        <button data-mgsrc="gamemonetize">GameMonetize</button>
+        <button data-mgsrc="h5-sitemap">H5站群上新</button>
+        <button data-mgsrc="poki">Poki</button>
+        <button data-mgsrc="crazygames">CrazyGames</button>
+        <button data-mgsrc="itch">itch.io</button>
+      </span>
+      <button id="mg-verified-btn" class="toggle on" style="display:none;">✅ 仅看已过 Trends 验证</button>
       <span class="group" id="pick-src">
         <button data-gsrc="all" data-label="全部平台" class="on">全部平台</button>
         <button data-gsrc="roblox" data-label="Roblox">Roblox</button>
@@ -164,11 +185,35 @@
     <div id="pick-cards"></div>
   </section>
 
+  <section id="panel-challenger" hidden>
+    <p class="hint"><b>⚔️ 全品类反超机会雷达</b>：打破赛道限制（AI / 工具 / H5 小游戏 / 新游攻略 / 泛 Web 实用词全覆盖），用 <b>3 道硬漏斗</b>筛出真正适合个人新站切入的标的：<b>① Google Trends 实测有搜索量</b> → <b>② SERP 首页体检（找帖子占坑 / 独立小站存活 / 建站不足 1 年的新站）</b> → <b>③ 自动给出改进反超打法</b>。</p>
+    <div class="fbar" id="ch-bar">
+      <span class="group" id="ch-track">
+        <button data-chtrack="all" class="on">全部赛道</button>
+        <button data-chtrack="tool">🛠️ Web 工具</button>
+        <button data-chtrack="ai">🤖 AI 应用</button>
+        <button data-chtrack="minigame">🕹️ H5 小游戏</button>
+        <button data-chtrack="guide">📖 游戏攻略</button>
+        <button data-chtrack="general">🌐 跨品类泛Web</button>
+      </span>
+      <span class="group" id="ch-angle">
+        <button data-changle="all" class="on">全部切口</button>
+        <button data-changle="ugc">⚡ 帖子占坑</button>
+        <button data-changle="young">🌱 首页有新站(&lt;1年)</button>
+        <button data-changle="dotcom">🟢 .com未注册</button>
+      </span>
+      <button id="ch-audited-btn" class="toggle on">✅ 仅看已过 SERP 体检</button>
+      <input id="ch-search" type="search" placeholder="筛选反超词 / 竞品域名…" />
+      <span class="meta" id="ch-meta"></span>
+    </div>
+    <div id="ch-cards"></div>
+  </section>
+
   <section id="panel-watch" hidden>
     <p class="hint">还没火的时候该盯谁：<b>Steam 愿望单序位</b> + <b>Roblox 未发售清单</b>（第三方 BloxInformer）
       + <b>iOS 新上架手游</b>（Apple 新游榜 + 真实上线日，窗口标「🆕 刚上架」）。<b>Android 不在这张表里</b>：
       Play 没有可抓的新游入口、也没有首发日 → 判不了"上线几天"，只能在雷达/推荐页按评分人数 + 星级评估。
-      默认<b>按发售日从近到远排</b>，一眼看出「谁最先发售」；<b>未定档</b>的默认折叠（点右侧按钮展开）。
+      默认按<b>「🎯 机会优先」</b>（综合潜伏评分 + Google 真实搜索起量 + 黄金窗口）把最值得提前布局的标的排在最前；也可一键切换「⏱ 最近发售」或「⚖️ vs GPTs」。
       窗口 = 距发售天数：<b>30~180 天是建站黄金窗口</b>（够建站、够被收录）；≤7 天默认不进表（新站来不及排上去）。</p>
     <details class="rules" id="rules-watch"><summary>📖 潜伏评分怎么算（三来源各用可测维度 + 分档）</summary><div id="rules-watch-body" class="rules-body"></div></details>
     <div class="fbar">
@@ -188,17 +233,23 @@
       </span>
       <input id="watch-search" type="search" placeholder="筛选名字…" />
       <button id="watch-tba" class="toggle">显示未定档</button>
+      <button id="watch-vol-btn" class="toggle">📊 只看有搜索量</button>
       <button id="watch-csv" class="ghost">导出 CSV（含全部链接）</button>
       <span class="meta" id="watch-meta"></span>
     </div>
-    <div id="watch-stats" class="wk-stats"></div>
-    <div id="watch-notes" class="wk-notes"></div>
+    <details class="rules" id="watch-diag"><summary>📊 潜伏源运行看板与采集诊断日志（点击展开）</summary><div class="rules-body"><div id="watch-stats" class="wk-stats"></div><div id="watch-notes" class="wk-notes"></div></div></details>
     <div id="watch-table"></div>
   </section>
 
   <section id="panel-pool" hidden>
     <p class="hint">把每条热搜自带的相关搜索词、以及<b>游戏雷达挖出的攻略词（🎮 攻略词）</b>汇总成词池。<b>这是找词的主力区</b>：被越多热搜带出、越是真实需求。</p>
     <div class="fbar">
+      <span class="group" id="pool-mode">
+        <button data-pmode="buildable" class="on">🎯 建站潜力词</button>
+        <button data-pmode="game">🎮 游戏攻略词</button>
+        <button data-pmode="tool">🛠️ 工具 / AI 词</button>
+        <button data-pmode="all">📋 全部词</button>
+      </span>
       <input id="pool-search" type="search" placeholder="筛选词池…" />
       <button id="pool-csv" class="ghost">导出词池 CSV</button>
       <span class="meta" id="pool-meta"></span>
@@ -206,10 +257,11 @@
     <div id="pool-table"></div>
   </section>
   <section id="panel-ai" hidden>
-    <p class="hint">来自合入的 <b>new-term-radar（AI &amp; 工具新词雷达）</b>引擎：在 AI 新模型、GitHub 爆发仓库、Product Hunt、Show HN、OpenRouter 刚冒头当天抓取新名字及用户实际会搜的变体（🎬 视频 &gt; 🎙 语音 &gt; 🖼 图片 付费意愿排序）。配置 <code>AISA_API_KEY</code> 后自动解锁通用需求词决策表与首页竞争分析。</p>
+    <p class="hint">来自合入的 <b>new-term-radar（AI &amp; 工具新词雷达）</b>引擎 + <b>Web 工具大厂 Sitemap 监控（media.io / Fotor / Veed / PhotoRoom / AIEase 等）</b>：捕获模型首发、GitHub 爆发、Product Hunt 及竞品大厂新上线功能页（🎬 视频 &gt; 🎙 语音 &gt; 🖼 图片 排序，支持跨厂共振识别）。</p>
     <div class="fbar" id="ai-bar">
       <span class="group" id="ai-src">
         <button data-aisrc="all" class="on">全部信号</button>
+        <button data-aisrc="tool-sitemap">🏭 竞品上新</button>
         <button data-aisrc="breakout">🔥 GitHub 爆发</button>
         <button data-aisrc="producthunt">🚀 Product Hunt</button>
         <button data-aisrc="show hn">🟠 Show HN</button>
@@ -234,8 +286,28 @@
         <button data-aisort="velocity">⚡ 涨星/热度最快</button>
         <button data-aisort="dotcom">🟢 .com未注册优先</button>
       </span>
+      <button id="ai-vol-btn" class="toggle">📊 只看有搜索量</button>
     </div>
     <div id="ai-content"></div>
+  </section>
+  <section id="panel-site" hidden>
+    <p class="hint">你账号下所有站点的 <b>GSC + GA4 + Bing Webmaster</b> 数据（站点自动发现、按域名合并），每 6 小时在本机自动刷新一次，<b>不用登录后台</b>。
+      数据只存在本机 <code>data/.site-stats.json</code>（点文件，不会被发布）。GSC / Bing 官方数据本身有 1~3 天延迟。</p>
+    <div id="site-status" class="site-status"></div>
+    <div class="fbar subview-bar" id="site-subview">
+      <span class="group" id="site-views">
+        <button data-siteview="overview" class="on">🌐 多站总览</button>
+        <button data-siteview="gsc">🔍 Google Search Console</button>
+        <button data-siteview="ga">📊 Google Analytics 4</button>
+        <button data-siteview="bing">🅱️ Bing Webmaster</button>
+      </span>
+      <span class="group" id="site-period">
+        <button data-speriod="7" class="on">近 7 天</button>
+        <button data-speriod="28">近 28 天</button>
+      </span>
+      <span class="meta" id="site-meta"></span>
+    </div>
+    <div id="site-content"></div>
   </section>
 </main>
 

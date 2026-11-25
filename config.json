@@ -187,13 +187,17 @@
     "playGapMs": 400,
     "webGames": {
       "itch": [
-        "https://itch.io/games/newest"
+        "https://itch.io/games/new-and-popular/platform-web",
+        "https://itch.io/games/top-rated/platform-web",
+        "https://itch.io/games/newest/platform-web"
       ],
-      "itchPages": 3,
+      "itchPages": 2,
+      "browserOnly": true,
       "poki": [
         "https://poki.com/en/new"
       ],
       "crazygames": [
+        "https://www.crazygames.com/hot",
         "https://www.crazygames.com/new"
       ]
     },
@@ -426,6 +430,120 @@
     "enabled": true,
     "refreshHours": 6,
     "sitemaps": false
+  },
+  "toolSitemaps": {
+    "enabled": true,
+    "refreshHours": 12,
+    "baselineDays": 7,
+    "baselineMaxPerSite": 4,
+    "baselineMaxTotal": 24,
+    "maxLeadsInRadar": 40,
+    "sites": {
+      "media.io": {
+        "index": "https://www.media.io/sitemap.xml",
+        "stripLocale": true,
+        "include": "^/(?:ai/|image-effects/|video-effects/|audio-effects/|ai-tools/|ai-face-editor/|ai-video-generator/|[^/]+\\.html$)",
+        "exclude": "/(?:color-palette|colors|ai-prompts|comparison|top-list|guide|blog|news|about|pricing|contact|legal|privacy|terms|support|faq|help|download|online-tools|fast-converter|automation-tips|video-tips|audio-tips|image-tips|ai-image-tips|headshot-tips|best-|review|vs-|how-to-)",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "fotor": {
+        "index": "https://www.fotor.com/sitemaps/v2/features_0.xml",
+        "stripLocale": true,
+        "include": "/features/",
+        "exclude": "/(?:blog|template|pricing|about|app|download|best-)",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "aiease": {
+        "index": "https://www.aiease.ai/sitemap-en.xml",
+        "stripLocale": true,
+        "include": "^/(?:ai-|model/|photo-|video-|image-|background-|watermark-|object-|face-|voice-|audio-)",
+        "exclude": "/(?:blog|whats-new|pricing|about|contact|privacy|terms|homepage|ai-ease-homepage|login|signup)",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "insmind": {
+        "index": "https://www.insmind.com/sitemap/en-us.xml",
+        "stripLocale": true,
+        "include": "^/(?:ai-video-generator/|ai-image-generator/|image-tools/|photo-effects/|video-effects/|photo-editor/|ai-)",
+        "exclude": "/(?:blog|pricing|about|contact|privacy|terms|design/)|/(?:urdu|filipino|swahili|persian|punjabi|bengali|gujarati|marathi|tamil|telugu|malayalam|kannada|amharic|nepali|sinhala|burmese|khmer|lao|uzbek|kazakh|azerbaijani|georgian|armenian|albanian|bosnian|macedonian|serbian|croatian|slovak|slovenian|estonian|latvian|lithuanian|icelandic|irish|welsh|scottish|basque|catalan|galician|maltese|esperanto|latin|afrikaans|zulu|xhosa|yoruba|igbo|hausa|somali|arabic|hindi|russian|turkish|vietnamese|thai|indonesian|malay|polish|dutch|swedish|norwegian|danish|finnish|czech|hungarian|romanian|ukrainian|greek|hebrew|japanese|korean|chinese|spanish|french|german|italian|portuguese)/?$",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "clipfly": {
+        "index": "https://www.clipfly.ai/sitemaps/en.xml",
+        "stripLocale": true,
+        "include": "^/(?:video-ai/|ai-image-generator/|video-editor/|ai-music-generator/|ai-photo-enhancer/|ai-)",
+        "exclude": "/(?:campaign|blog|pricing|about|contact|privacy|terms)",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "pixelcut": {
+        "index": "https://www.pixelcut.ai/sitemaps/index.xml",
+        "stripLocale": true,
+        "include": "^/(?:ai-|t/|tools/|background|upscale|magic-eraser|recolor|retouch|unblur|enhance|remove|models)",
+        "exclude": "/(?:blog|pricing|about|careers|legal|privacy|terms|api|enterprise|download)",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "myedit": {
+        "index": "https://myedit.online/sitemap-myedit.xml",
+        "stripLocale": true,
+        "include": "^/(?:photo-editor|audio-editor|video-editor|ai-|tools/)",
+        "exclude": "/(?:pricing|about|blog|faq|legal|privacy|terms|account|login|tools/?$)",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "lovart": {
+        "index": "https://www.lovart.ai/sitemap-tools.xml",
+        "stripLocale": true,
+        "include": "/tools/",
+        "exclude": "/(?:blog|pricing|about|tutorial|-free/?$)",
+        "tier": "fast",
+        "pauseSec": 1.5
+      },
+      "veed": {
+        "index": "https://www.veed.io/sitemap.xml",
+        "stripLocale": true,
+        "include": "^/tools/",
+        "exclude": "/(?:learn|newsroom|blog|pricing|login|signup|enterprise|templates|help|support|legal|privacy|terms)",
+        "tier": "major",
+        "pauseSec": 2
+      },
+      "photoroom": {
+        "index": "https://www.photoroom.com/sitemap/en/tools.xml",
+        "stripLocale": true,
+        "include": "^/tools/",
+        "exclude": "(?:-(?:pink|peach|yellow|red|orange|blue|green|purple|white|black|grey|gray|brown|gold|silver|beige|teal|navy|pastel)-background|/(?:pink|peach|yellow|red|orange|blue|green|purple|white|black|grey|gray|brown|gold|silver|beige)-background)/?$",
+        "tier": "major",
+        "pauseSec": 1.5
+      },
+      "krea": {
+        "index": "https://www.krea.ai/sitemap.xml",
+        "stripLocale": true,
+        "include": "^/(?:models/|apps/|features/|tools/)",
+        "exclude": "/(?:education|blog|docs|pricing|about|legal|privacy|terms|features/api/?$|login|signup)",
+        "tier": "major",
+        "pauseSec": 1.5
+      },
+      "iloveimg": {
+        "index": "https://www.iloveimg.com/sitemap.xml",
+        "stripLocale": true,
+        "include": "^/[a-z0-9_-]+$",
+        "exclude": "^/(?:features|pricing|help|contact|about|legal|privacy|terms|blog|login|register|download|desktop|mobile|api|business|education|press|developers|user|security|cookies|sitemap|zh-cn|zh-tw|pt-br)/?$",
+        "tier": "evergreen",
+        "pauseSec": 1.5
+      },
+      "ilovepdf": {
+        "index": "https://www.ilovepdf.com/sitemap.xml",
+        "stripLocale": true,
+        "include": "^/[a-z0-9_-]+$",
+        "exclude": "^/(?:features|pricing|help|contact|about|legal|privacy|terms|blog|login|register|download|desktop|mobile|api|business|education|press|developers|user|security|cookies|sitemap|pdf_to_pdfa_info|zh-cn|zh-tw|pt-br)/?$",
+        "tier": "evergreen",
+        "pauseSec": 1.5
+      }
+    }
   },
   "geoLabels": {
     "US": "美国",

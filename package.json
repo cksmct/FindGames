@@ -25,6 +25,8 @@
     "doctor": "node src/doctor.mjs",
     "verdicts": "node src/audit-verdicts.mjs",
     "verdicts:online": "node src/audit-verdicts.mjs --from-ref origin/radar-data --top 12",
-    "verdicts:breakdown": "node src/audit-verdicts.mjs --from-ref origin/radar-data --breakdown 12"
+    "verdicts:breakdown": "node src/audit-verdicts.mjs --from-ref origin/radar-data --breakdown 12",
+    "site-stats": "node src/site-stats.mjs",
+    "site-stats:check": "node src/site-stats.mjs --check"
   }
 }

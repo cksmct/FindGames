@@ -3,7 +3,7 @@
  * 这是原站没有利用、但对做内容站最有价值的部分。
  */
 import { iso, readJson, writeJson, dataPath } from "./util.mjs";
-import { matchWatch, feedbackVerdict } from "./detect.mjs";
+import { matchWatch, feedbackVerdict, noiseLabel } from "./detect.mjs";
 
 const keyOf = (q) => q.trim().toLowerCase();
 
@@ -57,6 +57,8 @@ export function buildKeywordPool(fresh, cfg, gameKw = []) {
 
   for (const it of fresh) {
     bump(it.q, { kind: "trending", count: 1, vol: it.vol, growth: it.growth, cats: it.cats, geo: [it.geo], noise: it.noise });
+    // 跳过体育/天气/政治/金融日常噪音父词，避免相关人名/气象词灌进关键词池
+    if (it.noise) continue;
     if ((it.vol || 0) < minParentVol) continue;
     for (const r of it.rel || []) {
       bump(r, { kind: "related", count: 1, parents: [it.q], geo: [it.geo], cats: it.cats, vol: 0, growth: 0 });
@@ -69,11 +71,18 @@ export function buildKeywordPool(fresh, cfg, gameKw = []) {
     bump(g.q, { kind: "game", count: g.count || 1, parents: g.parents || [], geo: g.geo || [] });
   }
 
+  const POOL_NOISE_RE = /^(weather|weather tomorrow|sports|bayern|mls|nba|nfl|nhl|mlb|la liga|premier league)\b|\b(harry kane|lionel messi|carlos alcaraz|michael olise|flash flood|union berlin|inter miami|augsburg|new zealand vs india)\b/i;
   let items = Array.from(map.values()).filter((it) => nowMs - new Date(it.last).getTime() <= keepMs);
   // 你的反馈优先：feedback.block 里的词不进词池。
   // 必须在这里过滤而不是只在 bump 里拦 —— 存量条目是从上一轮读进来的，不在这里清就会一直留着。
   items = items.filter((it) => feedbackVerdict(it.q, cfg.feedback) !== "block");
   for (const it of items) {
+    if (!it.noise) {
+      it.noise = noiseLabel(it.q, it.cats || []) || (POOL_NOISE_RE.test(it.q) ? "常规噪音" : "");
+      if (!it.noise && (it.parents || []).some((p) => noiseLabel(p, it.cats || []) || POOL_NOISE_RE.test(p))) {
+        it.noise = "噪音衍生";
+      }
+    }
     it.parents = (it.parents || []).slice(0, 5);
     it.geo = (it.geo || []).slice(0, 8);
   }

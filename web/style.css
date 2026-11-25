@@ -281,7 +281,7 @@ table.sd tr.sd-total td { font-weight: 600; border-top: 1px solid rgba(128,128,1
 .wk-cmp.z { color: var(--dim); }
 .wk-cmp.warn { color: #ffb86b; }
 .wk-cmp.hi { color: #35c46b; font-weight: 600; }
-.cmp-box { margin: 6px 0; padding: 5px 8px; background: var(--panel2); border-radius: 6px; border: 1px solid rgba(255,255,255,.04); }
+.cmp-box { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; width: fit-content; max-width: 100%; padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); margin: 6px 0; }
 .spark2 { display: block; width: 132px; height: 34px; margin-top: 2px; }
 .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; background: var(--panel2); color: #cfe4ff; border: 1px solid var(--border); margin: 1px 2px 1px 0; white-space: nowrap; }
 .badge.pk-go { background: rgba(63, 185, 80, .15); color: #7ee787; border-color: rgba(63, 185, 80, .35); }
@@ -306,3 +306,41 @@ nav { align-items: center; overflow: visible; flex-wrap: wrap; }
 }
 .nav-more-menu button { width: 100%; text-align: left; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
 .subview-bar { margin-bottom: 10px; }
+
+/* 📈 站点数据 */
+.site-status { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
+.site-status .ss { padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); font-size: 13px; }
+.site-status .ss.ok { border-color: rgba(126,231,135,0.35); }
+.site-status .ss.bad { border-color: rgba(255,123,114,0.4); }
+.site-row { cursor: pointer; }
+.site-row.on td { background: rgba(122,92,240,0.14); }
+.dl-up { color: #7ee787; font-size: 12px; margin-left: 4px; }
+.dl-down { color: #ff7b72; font-size: 12px; margin-left: 4px; }
+.dl-flat { color: #8b949e; font-size: 12px; margin-left: 4px; }
+.site-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; margin-top: 12px; }
+.site-card { border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 14px; background: rgba(255,255,255,0.02); min-width: 0; }
+.site-card h4 { margin: 0 0 8px; font-size: 14px; }
+.site-card .table-wrap { max-height: 420px; overflow: auto; }
+.site-kpis { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 4px; }
+.site-kpi { padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); min-width: 128px; }
+.site-kpi .k { font-size: 12px; color: #8b949e; }
+.site-kpi .v { font-size: 18px; font-weight: 700; }
+.site-alert { padding: 6px 10px; border-radius: 8px; margin: 4px 0; font-size: 13px; background: rgba(255,255,255,0.03); border-left: 3px solid #8b949e; }
+.site-alert.high { border-left-color: #ff7b72; }
+.site-alert.mid { border-left-color: #ffb03a; }
+.site-alert.info { border-left-color: #4f9cf9; }
+.site-spark { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 6px 0; }
+.site-spark > div { min-width: 200px; flex: 1; }
+.site-setup ol { margin: 6px 0 6px 18px; padding: 0; line-height: 1.8; }
+
+/* 🔗 原始外部控制台链接与选择器 */
+.site-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); }
+.site-selector { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.site-selector label { font-size: 13px; color: var(--dim); }
+.site-selector select { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; font-size: 13px; outline: none; }
+.site-ext-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.site-ext-links a { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 10px; border-radius: 6px; background: rgba(79,156,249,0.08); border: 1px solid rgba(79,156,249,0.25); color: #79b8ff; text-decoration: none; transition: .15s; }
+.site-ext-links a:hover { background: rgba(79,156,249,0.18); border-color: rgba(79,156,249,0.45); color: #fff; }
+.site-pos-tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; background: rgba(255,255,255,0.06); }
+.site-pos-tag.good { background: rgba(53,196,107,0.15); color: #7ee787; border: 1px solid rgba(53,196,107,0.3); }
+.site-section-title { font-size: 15px; font-weight: 600; margin: 18px 0 8px; color: var(--text); display: flex; align-items: center; justify-content: space-between; }

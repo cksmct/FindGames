@@ -548,12 +548,12 @@ export async function buildWatchlist(cfg, session) {
 
     const pushed = [];
     for (const g of normalized) {
-      // 数据可能过期：已经发售的条目默认剔除，但要计数（不静默吞）
-      if (g.releaseInDays != null && g.releaseInDays < 0) { rbxDroppedPast++; if (w.dropPast !== false) continue; }
+      // 数据可能过期：已经发售的条目默认剔除，但官方实时新游通道（45天内新游/Beta）保留展示
+      if (!g.officialFresh && g.releaseInDays != null && g.releaseInDays < 0) { rbxDroppedPast++; if (w.dropPast !== false) continue; }
       // 🆕 2026-10-02：临门（0~6 天，含"就是今天"）默认**留在清单**（includeTooLate: true）——
       //   用户口径：「即将上架的 Roblox 游戏也要包含」。它们在清单里窗口标 too-late（临门、窗口窄），
       //   但只要官方数据判定 live（有访问/在线）→ 下面仍会推进雷达队列接班。
-      if (!w.includeTooLate && g.releaseInDays != null && g.releaseInDays < 7) continue;
+      if (!g.officialFresh && !w.includeTooLate && g.releaseInDays != null && g.releaseInDays < 7) continue;
       const key = g.name.toLowerCase();
       if (seenName.has(key)) continue;
       seenName.add(key);
@@ -568,7 +568,7 @@ export async function buildWatchlist(cfg, session) {
         // 🆕 我们**最早**看到它的时间（跨轮持久化）→ 转正进 games.json 后用来算 lead
         firstSeen: markFirstSeen(g.name),
         source: "roblox",
-        list: "BloxInformer Release Hub",
+        list: g.officialFresh ? "Roblox 官方实时新游榜" : "BloxInformer Release Hub",
         rank: null,
         status: g.status || "",
         genres: g.genres,
@@ -577,7 +577,7 @@ export async function buildWatchlist(cfg, session) {
         released: g.released,
         releasePrecision: g.releasePrecision,
         releaseInDays: g.releaseInDays,
-        window: windowOf(g.releaseInDays),
+        window: g.officialFresh ? "fresh" : windowOf(g.releaseInDays),
         url: page,
         links: Object.assign(linkSet(g.name, page, geo, compare), {
           // 来源页（带倒计时与状态）另行给出：Roblox 页往往还没建
@@ -590,11 +590,11 @@ export async function buildWatchlist(cfg, session) {
         serp: g.serp || null,
         // 官方关联结果（有就带上；没有就如实留空，不编）
         universeId: g.universeId || null,
-        matchType: g.matchType || "",
-        matchConfidence: g.matchConfidence || "",
+        matchType: g.matchType || (g.officialFresh ? "official" : ""),
+        matchConfidence: g.matchConfidence || (g.officialFresh ? "high" : ""),
         linkRejected: g.linkRejected || "",
-        live: !!g.live,
-        liveStats: g.liveStats || null,
+        live: g.officialFresh ? false : !!g.live,
+        liveStats: g.officialFresh ? { playing: g.playing || 0, visits: g.visits || 0 } : (g.liveStats || null),
         dataAt: rbxUpcoming.snapshotAt,
         trends: { status: "not-queried" },
       };
@@ -661,9 +661,10 @@ export async function buildWatchlist(cfg, session) {
       dataAt: rbxUpcoming.snapshotAt,
       source: rbxUpcoming.source,
       sourceLabel: rbxUpcoming.source.startsWith("direct") ? "直连实时抓取"
-        : rbxUpcoming.source.startsWith("local") ? "本地导入的页面"
-          : rbxUpcoming.source.startsWith("wayback") ? "Wayback 存档（直连失败时的兜底）"
-            : "旧缓存（所有通道都失败）",
+        : rbxUpcoming.source.startsWith("official") ? "Roblox 官方实时新游接口 (Up-and-Coming)"
+          : rbxUpcoming.source.startsWith("local") ? "本地导入的页面"
+            : rbxUpcoming.source.startsWith("wayback") ? "Wayback 存档（直连失败时的兜底）"
+              : "旧缓存（所有通道都失败）",
       dated: pushed.filter((x) => x.releaseInDays != null).length,
       withRobloxPage: pushed.filter((x) => x.links.page.includes("roblox.com")).length,
       withDiscord: pushed.filter((x) => x.links.discord).length,
@@ -1006,6 +1007,12 @@ export async function buildWatchlist(cfg, session) {
         }
       } else if (col.status === "single_spike") {
         it.assess.reasons.push("⚠️ GPTs 对比仅单点采样脉冲（7天仅1个时段非零）→ 不计入搜索加分");
+        if (it.releaseInDays != null && it.releaseInDays >= 0 && it.releaseInDays <= 21) {
+          it.assess.score = Math.min(68, it.assess.score);
+          if (it.assess.band && it.assess.band.k === "go") it.assess.band = { k: "watch", t: "观察（单点脉冲待确认）" };
+        } else {
+          it.assess.score = Math.min(74, it.assess.score);
+        }
       }
     }
   }

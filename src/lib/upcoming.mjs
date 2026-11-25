@@ -97,7 +97,7 @@ export function bandOf(score, o) {
  *   `popularcomingsoon` 的序位是我们能拿到的**唯一**发售前需求代理（该榜 10 万+ 条目按愿望单排）。
  *   官方热度（评价数/在线）留给已发售或 Early Access 的条目 —— 未发售时它是空的 → 权重跳过，不伪造。
  */
-export const STEAM_W = { wish: 0.32, window: 0.20, playable: 0.14, official: 0.14, date: 0.10, comp: 0.10 };
+export const STEAM_W = { wish: 0.28, surface: 0.18, window: 0.18, playable: 0.12, official: 0.10, date: 0.06, comp: 0.08 };
 
 /** 愿望单序位 → 分档（越小越热）。锚点按榜单结构定：一页 100 条，前 10 = 六周内最热的一批 */
 const WISH_TIERS = [
@@ -178,6 +178,11 @@ export function scoreUpcomingSteam(it) {
   if (wish == null) missing.push("愿望单序位");
   else reasons.push("愿望单热度 " + wish.score + "（" + wish.why + "：Steam 不公开绝对愿望单数，序位只作热度代理）");
   add(W.wish, wish == null ? null : wish.score);
+
+  const sf = surfaceScoreOf(it.genres);
+  if (sf.missing != null) missing.push(sf.missing);
+  reasons.push("内容面 " + sf.score + "（" + sf.why + "）");
+  add(W.surface, sf.score);
 
   const win = steamWindowScore(it.releaseInDays);
   reasons.push("发售窗口 " + win.score + "（" + win.why + "）");
@@ -344,12 +349,13 @@ export function scoreUpcomingAppStore(it) {
  */
 export const UPCOMING_RULES_EXTRA = {
   weights: [
-    ["Steam · 愿望单热度", "0.32", "popularcomingsoon 序位（越小越热）—— Steam 不公开绝对愿望单数，序位是唯一可测的需求代理"],
-    ["Steam · 发售窗口", "0.20", "8~21 天 = 甜区（100）· 22~45 天 78 · 46~90 天 55 · >90 天 35 · 未定档 55（中性）"],
-    ["Steam · 可玩信号", "0.14", "有 Demo 100 · 已开预购 70 · 都没有 40"],
-    ["Steam · 官方热度", "0.14", "评价数 / 当前在线 / 好评率（未发售时这三项都是空的 → 权重跳过，不按 0 算）"],
-    ["Steam · 日期精确度", "0.10", "与 Roblox 同锚点：确切日期 100 · 月份 70 · 季度 55 · 年份 40 · 未定档 15"],
-    ["Steam · 竞争饱和度", "0.10", "SERP 前十**专用站**数（目前 Steam 侧还没做 → 未测跳过）"],
+    ["Steam · 愿望单热度", "0.28", "popularcomingsoon 序位（越小越热）—— Steam 不公开绝对愿望单数，序位是唯一可测的需求代理"],
+    ["Steam · 内容面", "0.18", "与 Roblox / App Store 共用类型表（图鉴·配队类 92 · 模拟策略类 70 · 动作射击 52 · 纯休闲 28），优先可做长期攻略站的游戏"],
+    ["Steam · 发售窗口", "0.18", "8~21 天 = 甜区（100）· 22~45 天 78 · 46~90 天 55 · >90 天 35 · 未定档 55（中性）"],
+    ["Steam · 可玩信号", "0.12", "有 Demo 100 · 已开预购 70 · 都没有 40"],
+    ["Steam · 官方热度", "0.10", "评价数 / 当前在线 / 好评率（未发售时这三项都是空的 → 权重跳过，不按 0 算）"],
+    ["Steam · 日期精确度", "0.06", "与 Roblox 同锚点：确切日期 100 · 月份 70 · 季度 55 · 年份 40 · 未定档 15"],
+    ["Steam · 竞争饱和度", "0.08", "SERP 前十**专用站**数（目前 Steam 侧还没做 → 未测跳过）"],
     ["App Store · 榜单名次", "0.30", "top-free / top-grossing / new 榜序位：前 3 = 100 · 前 10 = 85 · 前 30 = 65 · 前 60 = 45 · 前 100 = 30"],
     ["App Store · 新鲜度", "0.20", "预购 90 · 刚上架 ≤7 天 100 · 21 天内 75 · 60 天内 50 · 更久 25 · 无日期 40"],
     ["App Store · 口碑证据", "0.20", "评分人数（装机量唯一代理）+ 星级：0 人 = **未测跳过**（刚上架还没人评，不是口碑差）"],

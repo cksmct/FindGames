@@ -672,16 +672,24 @@ export async function fetchGooglePlay(cfg) {
  */
 export async function fetchItch(cfg) {
   const g = ((cfg && cfg.games) || {}).webGames || {};
-  const bases = g.itch || ["https://itch.io/games/newest"];
-  const pages = Math.max(1, g.itchPages || 3);   // 每页 36 条；默认抓 3 页 ≈ 108 条
+  const bases = g.itch || [
+    "https://itch.io/games/new-and-popular/platform-web",
+    "https://itch.io/games/top-rated/platform-web",
+    "https://itch.io/games/newest/platform-web",
+  ];
+  const pages = Math.max(1, g.itchPages || 2);   // 每页 36 条；默认抓 2 页 ≈ 72 条/源
   const out = [];
   const seen = new Set();
   for (const base of bases) {
+    const isPopularFeed = /new-and-popular|top-rated|popular/i.test(base);
+    const isTopRated = /top-rated/i.test(base);
+    const isWebFeed = /platform-web/i.test(base);
     for (let page = 1; page <= pages; page++) {
       const xmlUrl = base.replace(/\/+$/, "") + ".xml" + (page > 1 ? "?page=" + page : "");
       const before = out.length;
       try {
         const xml = await getText(xmlUrl, { retries: 1, timeoutMs: 20000, label: "itch" });
+        let rank = (page - 1) * 36;
         for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
           const b = m[1];
           // `plainTitle` 是干净名字；`title` 带 [Free] [Platformer] 这类装饰（用来兜底并剥掉尾部标记）
@@ -691,18 +699,23 @@ export async function fetchItch(cfg) {
           ).trim();
           const url = ((b.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || (b.match(/<guid>([\s\S]*?)<\/guid>/) || [])[1] || "").trim();
           if (!name || name.length < 2 || !url) continue;
+          const browserPlayable = isWebFeed || /<html>\s*yes\s*<\/html>/i.test(b);
+          if (g.browserOnly !== false && !browserPlayable) continue;
           const key = name.toLowerCase();
           if (seen.has(key)) continue;
           seen.add(key);
+          rank++;
           const created = ((b.match(/<createDate>([\s\S]*?)<\/createDate>/) || [])[1] || "").trim();
           out.push({
-            name, rawName: name, source: "itch", kind: "new",
-            list: "itch newest p" + page,
+            name, rawName: name, source: "itch",
+            kind: isPopularFeed ? "hot" : "new",
+            list: (isTopRated ? "itch web top-rated p" : isPopularFeed ? "itch web new&popular p" : "itch web newest p") + page,
+            rank,
             developer: ((b.match(/<dc:creator>([\s\S]*?)<\/dc:creator>/) || [])[1] || "").trim(),
             // 🆕 XML feed 独有的**上架日期**（HTML 页面拿不到）→ 能判"多久前上架的"
             created,
             price: ((b.match(/<price>([\s\S]*?)<\/price>/) || [])[1] || "").trim(),
-            browserPlayable: /<html>\s*yes\s*<\/html>/.test(b),
+            browserPlayable: true,
             appid: String(url).split("/").filter(Boolean).pop() || "",
             url,
           });
@@ -715,7 +728,7 @@ export async function fetchItch(cfg) {
       await sleep(250);
     }
   }
-  // 兜底：XML 挂了才退回 HTML 解析（两种卡片写法都能吃，见下）
+  // 兜底：XML 挂了才退回 HTML 解析
   if (!out.length) {
     for (const base of bases) {
       try {
@@ -728,9 +741,10 @@ export async function fetchItch(cfg) {
           if (!name || !url || name.length < 2) continue;
           out.push({
             name, rawName: name, source: "itch", kind: "new",
-            list: unescape((c.match(/<div class="game_genre">([^<]{1,40})<\/div>/) || [])[1]) || "itch newest",
+            list: unescape((c.match(/<div class="game_genre">([^<]{1,40})<\/div>/) || [])[1]) || "itch web",
             genre: unescape((c.match(/<div class="game_genre">([^<]{1,40})<\/div>/) || [])[1]),
             developer: unescape((c.match(/<div class="game_author"><a[^>]*>([^<]{1,60})<\/a>/) || [])[1]),
+            browserPlayable: true,
             appid: (c.match(/data-label="game:(\d+):title"/) || [])[1] || "", url,
           });
         }
@@ -741,7 +755,7 @@ export async function fetchItch(cfg) {
       if (out.length) break;
     }
   }
-  return dedupeBest(out, (a, b) => (a.developer ? 1 : 0) - (b.developer ? 1 : 0) || (a.genre ? 1 : 0) - (b.genre ? 1 : 0));
+  return dedupeBest(out, (a, b) => (a.kind === "hot" ? 1 : 0) - (b.kind === "hot" ? 1 : 0) || (a.developer ? 1 : 0) - (b.developer ? 1 : 0));
 }
 
 /**
@@ -754,9 +768,10 @@ export async function fetchItch(cfg) {
  */
 export async function fetchCrazyGames(cfg) {
   const g = ((cfg && cfg.games) || {}).webGames || {};
-  const urls = g.crazygames || ["https://www.crazygames.com/new"];
+  const urls = g.crazygames || ["https://www.crazygames.com/hot", "https://www.crazygames.com/new"];
   const out = [];
   for (const u of urls) {
+    const isHot = /\/hot\b/i.test(u);
     const before = out.length;
     try {
       const html = await getText(u, { retries: 1, timeoutMs: 20000, label: "crazygames" });
@@ -767,8 +782,11 @@ export async function fetchCrazyGames(cfg) {
         if (!name || name.length < 2) continue;
         rank++;
         out.push({
-          name, rawName: name, source: "crazygames", kind: "new",
-          list: "CrazyGames new", rank, appid: m[2],
+          name, rawName: name, source: "crazygames",
+          kind: isHot ? "hot" : "new",
+          list: isHot ? "CrazyGames hot" : "CrazyGames new",
+          rank, appid: m[2],
+          browserPlayable: true,
           url: "https://www.crazygames.com/game/" + m[2],
         });
       }
@@ -779,7 +797,7 @@ export async function fetchCrazyGames(cfg) {
     }
     await sleep(300);
   }
-  return dedupeBest(out, (a, b) => (a.rank || 1e9) - (b.rank || 1e9));
+  return dedupeBest(out, (a, b) => (a.kind === "hot" ? 0 : 1) - (b.kind === "hot" ? 0 : 1) || (a.rank || 1e9) - (b.rank || 1e9));
 }
 
 /**

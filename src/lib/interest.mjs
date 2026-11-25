@@ -243,7 +243,8 @@ export function analyzeCompareCurve(cmp, item = null) {
   const name = String(cmp.name || (item && (item.name || item.term)) || "");
   const queryUsed = String(cmp.queryUsed || cmp.query || "");
   const alreadyDisambiguated = /\b(game|ai|roblox|steam)\b/i.test(queryUsed) && queryUsed.toLowerCase() !== name.toLowerCase();
-  const strongToken = hasStrongGameToken(name) || alreadyDisambiguated;
+  const strongToken = hasStrongGameToken(name);
+  const isSingleShortWord = !/\s/.test(name.replace(/[^a-zA-Z0-9\s]/g, '').trim());
   const members = Math.max(
     (item && item.community && item.community.discordMembers) || 0,
     (item && item.community && item.community.groupMembers) || 0
@@ -255,16 +256,53 @@ export function analyzeCompareCurve(cmp, item = null) {
   if (/[+\[\]]/.test(name) && !alreadyDisambiguated && nzRatio >= 0.4) {
     return { status: "generic_collision", collision: "generic", reason: "标题含特殊符号(+/[])触发宽泛匹配" };
   }
-  if (minMax >= 0.12 && nzRatio >= 0.80 && !strongToken && !hasHugeLiveTraffic) {
+  if (minMax >= 0.12 && nzRatio >= 0.80 && (!strongToken || isSingleShortWord) && !hasHugeLiveTraffic) {
     return { status: "generic_collision", collision: "generic", reason: "7天无零值高底噪(日常大词撞名)" };
   }
-  if (nzRatio >= 0.50 && (avgMax >= 0.24 || (cmp.ratioPeak || 0) >= 0.5) && !strongToken && !hasHugeLiveTraffic) {
+  if (nzRatio >= 0.50 && (avgMax >= 0.24 || (cmp.ratioPeak || 0) >= 0.5) && !strongToken && (!alreadyDisambiguated || (isSingleShortWord && nzRatio >= 0.80 && (cmp.ratioPeak || 0) >= 1.0)) && !hasHugeLiveTraffic) {
     return { status: "generic_collision", collision: "generic", reason: "全周持续高频但无专有游戏词根(日常词组撞名)" };
   }
-  if (nz <= 1 && s.length >= 20) {
-    return { status: "single_spike", collision: "single_spike", reason: "7天仅1个采样点非零(单点采样噪点)" };
+  if (nz <= 2 && s.length >= 20) {
+    return { status: "single_spike", collision: "single_spike", reason: "仅1~2个采样点非零(孤立小时毛刺，均值近0)" };
   }
   return { status: "real", collision: null, reason: "", minMax, avgMax, nz, len: s.length, nzRatio };
+}
+
+/**
+ * 严格持续需求判定（对齐 Google Trends 网页版右侧 Average interest，彻底过滤单小时毛刺）
+ * @param {object|null} cmp
+ * @param {{minRatioAvg?:number, minNonZeroRatio?:number, minNonZeroPoints?:number}} [opts]
+ */
+export function evaluateSustainedDemand(cmp, opts = {}) {
+  const { minRatioAvg = 0.08, minNonZeroRatio = 0.20, minNonZeroPoints = 6 } = opts;
+  if (!cmp || !Array.isArray(cmp.series) || !cmp.series.length) {
+    return { ok: false, ratioAvg: null, nonZeroPoints: 0, totalPoints: 0, nonZeroRatio: 0, isSpikeNoise: false };
+  }
+  const s = cmp.series;
+  const b = Array.isArray(cmp.baseSeries) ? cmp.baseSeries : [];
+  const totalPoints = s.length;
+  const nonZeroPoints = s.filter((v) => Number(v) > 0).length;
+  const nonZeroRatio = totalPoints > 0 ? nonZeroPoints / totalPoints : 0;
+  const avgTerm = avgOf(s);
+  const avgBase = b.length ? avgOf(b) : 0;
+  const ratioAvg = cmp.ratioAvg != null && Number.isFinite(Number(cmp.ratioAvg))
+    ? Number(cmp.ratioAvg)
+    : (avgBase > 0 ? Number((avgTerm / avgBase).toFixed(3)) : null);
+  const hasCollision = Boolean(cmp.collision);
+  const ok = !hasCollision
+    && ratioAvg != null
+    && ratioAvg >= minRatioAvg
+    && nonZeroRatio >= minNonZeroRatio
+    && nonZeroPoints >= Math.min(minNonZeroPoints, Math.ceil(totalPoints * minNonZeroRatio));
+  const isSpikeNoise = !ok && !hasCollision && Number(cmp.ratioPeak || 0) >= 0.1;
+  return {
+    ok,
+    ratioAvg,
+    nonZeroPoints,
+    totalPoints,
+    nonZeroRatio: Number(nonZeroRatio.toFixed(3)),
+    isSpikeNoise,
+  };
 }
 
 /**
@@ -449,9 +487,11 @@ export async function enrichCompare(items, session, cfg) {
   const todo = [];
   for (const it of items || []) {
     if (!it || !it.name) continue;
-    if ((it.series || []).length < 2) continue;                       // 没曲线 → 比不了，也不该为它花请求
-    // 曲线全是 0 = 这 7 天基本没量（自己的峰值归一化会把它画得很好看）→ 花请求去比也没意义
-    if (!(it.series || []).some((v) => Number(v) > 0)) continue;
+    const isWebPriority = it.src === "poki" || it.src === "crazygames" || (it.src === "itch" && /popular|top-rated|hot/i.test(String(it.srcList || "")));
+    if (!isWebPriority) {
+      if ((it.series || []).length < 2) continue;                     // 没曲线 → 比不了，也不该为它花请求
+      if (!(it.series || []).some((v) => Number(v) > 0)) continue;
+    }
     const name = String(it.name).trim();
     if (name.toLowerCase() === base.toLowerCase()) continue;          // 自比无意义
     if (it.cmp && it.cmp.at && now - new Date(it.cmp.at).getTime() < ttl) { out.cached++; continue; }
@@ -511,6 +551,10 @@ export async function enrichCompare(items, session, cfg) {
         rec.collision = col.collision;
         rec.collisionReason = col.reason || "";
         it.cmp = rec;
+        if (termPeak > 0 && (!it.series || it.series.length < 2)) {
+          it.series = s;
+          it.hype = hypeRatio(s);
+        }
         out.ok++;
         parts.push((it.cmp.ratioPeak == null ? "不可测" : it.cmp.ratioPeak + "×") + " " + it.name);
       }
@@ -520,7 +564,7 @@ export async function enrichCompare(items, session, cfg) {
       out.failed += group.length;
       const limited = /429/.test(String(e.message));
       if (limited) out.limited++;
-      log("warn", `    vs ${base} 取数失败（${names.join(" / ")}）：${e.message} —— 不写缓存，保持「未测」`);
+      log("warn", `    vs ${base} 取数失败（${queries.join(" / ")}）：${e.message} —— 不写缓存，保持「未测」`);
       // 🛑 连续限流就本轮提前收工（和曲线循环同一策略）：继续打只是浪费配额，还会把自己打进更长的封禁。
       //    剩下的候选留在下一轮 —— 覆盖率是靠"每轮都补一点"慢慢铺满的，不是靠一轮硬刚。
       if (limited && out.limited >= (c.rateLimitStop || 2)) {

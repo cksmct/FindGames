@@ -34,6 +34,19 @@ if (!logName || !script) {
   process.exit(2);
 }
 
+const lockFile = path.join(ROOT, "data", ".collect.lock");
+if (logName === "collect") {
+  try {
+    if (fs.existsSync(lockFile)) {
+      const lock = JSON.parse(fs.readFileSync(lockFile, "utf8"));
+      if (lock && lock.startedAt && Date.now() - lock.startedAt < 25 * 60 * 1000) {
+        log("dim", "已有采集进程在运行中（跳过本次重复触发）");
+        process.exit(0);
+      }
+    }
+    fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, startedAt: Date.now(), iso: iso() }));
+  } catch {}
+}
 const logDir = path.join(ROOT, "logs");
 fs.mkdirSync(logDir, { recursive: true });
 const logFile = path.join(logDir, logName + ".log");
@@ -76,6 +89,9 @@ child.on("error", (e) => {
 child.on("close", (code, signal) => {
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   const tail = `===== ${iso()} 结束 exit=${code == null ? "signal:" + signal : code} 耗时 ${secs}s =====\n`;
+  if (logName === "collect") {
+    try { if (fs.existsSync(lockFile)) fs.unlinkSync(lockFile); } catch {}
+  }
   out.end(tail, () => {
     process.exit(code == null ? 1 : code);
   });

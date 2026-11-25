@@ -232,6 +232,10 @@ export function normalizeEntry(g, now = Date.now()) {
       tiktok: cleanUrl(g.social && g.social.tiktok),
     },
     ts,
+    officialFresh: Boolean(g.officialFresh),
+    universeId: g.universeId || null,
+    playing: g.playing ?? null,
+    visits: g.visits ?? null,
   };
 }
 
@@ -417,6 +421,81 @@ export async function fetchSnapshotUrl(url) {
   return { html: text, ts: m ? m[1] : "", url: finalUrl };
 }
 
+/**
+ * 新通道：Roblox 官方实时新游/测试服接口（Explore Up-and-Coming + Top-Trending + Games Details）
+ * 当 BloxInformer 被 Cloudflare 403 拦截时，优先走 100% 官方实时接口，彻底告别 34 天前的 Wayback 过期快照。
+ */
+export async function fetchRobloxOfficialFresh(maxItems = 50) {
+  const sorts = ["up-and-coming", "top-trending"];
+  const uidSet = new Set();
+  for (const sortId of sorts) {
+    try {
+      const u = `https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=radarwl01&sortId=${sortId}`;
+      const r = await fetch(u, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(12000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      for (const g of (j.games || []).slice(0, 60)) {
+        if (g && g.universeId) uidSet.add(Number(g.universeId));
+      }
+    } catch { /* ignore single sort failure */ }
+  }
+  const uids = Array.from(uidSet);
+  if (!uids.length) throw new Error("Roblox Explore 官方接口未返回任何游戏");
+
+  const details = [];
+  for (let i = 0; i < uids.length; i += 50) {
+    const batch = uids.slice(i, i + 50);
+    const r = await fetch(`https://games.roblox.com/v1/games?universeIds=${batch.join(",")}`, {
+      headers: { "user-agent": UA },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) continue;
+    const j = await r.json();
+    if (Array.isArray(j.data)) details.push(...j.data);
+  }
+
+  const now = Date.now();
+  const betaRe = /\[(beta|alpha|early access|demo|test|testing|wip|pre-alpha|playtest)\]|early access|playtest/i;
+  const fresh = details
+    .filter((d) => {
+      if (!d || !d.name || !d.created || !d.rootPlaceId) return false;
+      const ageD = (now - Date.parse(d.created)) / 86400000;
+      const isBeta = betaRe.test(d.name);
+      if (ageD > (isBeta ? 90 : 45)) return false;
+      return (d.playing || 0) >= 50;
+    })
+    .sort((a, b) => Date.parse(b.created) - Date.parse(a.created) || (b.playing || 0) - (a.playing || 0))
+    .slice(0, maxItems);
+
+  if (!fresh.length) throw new Error("Roblox 官方接口过滤后无近期新游");
+
+  return fresh.map((d) => {
+    const isBeta = betaRe.test(d.name);
+    const genres = [d.genre_l1 || d.genre || "", d.genre_l2 || ""].filter((x) => x && x !== "All");
+    const pageUrl = `https://www.roblox.com/games/${d.rootPlaceId}`;
+    const groupUrl = d.creator && d.creator.type === "Group" && d.creator.id
+      ? `https://www.roblox.com/groups/${d.creator.id}`
+      : "";
+    return {
+      id: String(d.id),
+      name: String(d.name).trim(),
+      statuses: [{ label: isBeta ? "Early Access / Beta" : "官方新游起量" }],
+      genres: genres.length ? genres : ["Roblox"],
+      developer: (d.creator && d.creator.name) || "",
+      platforms: [{ label: "Roblox" }],
+      releaseTimestamp: Date.parse(d.created),
+      releaseDateLabel: "",
+      robloxLink: pageUrl,
+      permalink: pageUrl,
+      social: { robloxGroup: groupUrl, discord: "", youtube: "", tiktok: "" },
+      officialFresh: true,
+      universeId: d.id,
+      playing: d.playing || 0,
+      visits: d.visits || 0,
+    };
+  });
+}
+
 /** 取「最近一次快照」：`/web/2/<url>` 会跳到真正的快照，时间戳在跳转后的 URL 里 */
 export async function fetchWaybackLatest(pageUrl = PAGE) {
   const { text, url } = await getText("http://web.archive.org/web/2/" + pageUrl, "wayback-latest");
@@ -476,9 +555,10 @@ export async function loadRobloxUpcoming(cfg) {
   //   实测踩到：两次推送落在同一小时内，第二轮直接命中上一轮的 `wayback:latest` 缓存，
   //   连一行直连诊断都没有（于是「为什么机房直连不通」这个问题就永远查不出来）。
   //   现在：降级缓存照旧当兜底（出口 ⑤），但**每轮都会重试直连**。
-  const cacheDegraded = !!cache && !/^(direct|local-override)/.test(String(cache.source || ""));
+  const cacheDegraded = !!cache && !/^(direct|local-override|official)/.test(String(cache.source || ""));
+  const cacheTtlH = String((cache && cache.source) || "").startsWith("official") ? 1 : (w.cacheHours || 1);
   const cacheFresh = cache && cache.parserVersion === PARSER_VERSION && cache.fetchedAt && !cacheDegraded &&
-    now - new Date(cache.fetchedAt).getTime() < (w.cacheHours || 1) * 3600000;
+    now - new Date(cache.fetchedAt).getTime() < cacheTtlH * 3600000;
   const save = (raw, snapshotAt, source, extra = {}) =>
     writeJson(cacheFile, Object.assign({ parserVersion: PARSER_VERSION, fetchedAt: iso(), snapshotAt, source, raw }, extra), true);
 
@@ -558,6 +638,20 @@ export async function loadRobloxUpcoming(cfg) {
     }
   } else {
     diag.push({ ch: "direct", ok: false, info: "robloxUpcoming.directFetch=false（配置关掉了直连）" });
+  }
+
+  // ③.5 官方实时新游/测试服通道（BloxInformer 被 CF 403 拦截时，优先走 Roblox 官方 API，0 天延迟）
+  try {
+    const raw = await fetchRobloxOfficialFresh(w.maxItems || 60);
+    const snapshotAt = iso();
+    save(raw, snapshotAt, "official:roblox-explore");
+    diag.push({ ch: "official:roblox-explore", ok: true, info: "Roblox 官方实时新游榜 " + raw.length + " 条（≤45天新游/Beta）" });
+    log("ok", `  Roblox 潜伏/新游：BloxInformer 受限，已自动切换至 Roblox 官方实时接口（${raw.length} 条最新新游，0 天延迟）`);
+    return { items: raw, snapshotAt, source: "official:roblox-explore", stale: false, diag };
+  } catch (e) {
+    lastErr = e;
+    diag.push({ ch: "official:roblox-explore", ok: false, info: e.message });
+    log("warn", `  Roblox 官方实时接口失败（${e.message}），继续尝试 Wayback 兜底`);
   }
 
   // ④ Wayback 兜底：三条通道依次试（实测稳定性 直链 > 最近快照入口 > CDX）

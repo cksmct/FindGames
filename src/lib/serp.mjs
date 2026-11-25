@@ -105,7 +105,10 @@ const GENERAL_MEDIA_SITES = new Set([
   "nexusmods.com", "unknowncheats.me", "cheats.co", "cheatbook.de", "miraheze.org", "cdkeysforgames.com",
   "novocoupons.com", "checkcharm.com", "easygametips.com", "urgametips.com", "gamestratwiki.com",
   "wikitactics.com", "magicgameworld.com", "gamewatcher.com", "chaptercheats.com", "obbydrop.com",
-  "kodegg.com", "creatorexchange.io", "playstationlifestyle.net", "bloxinformer.com", "reddit.com"
+  "kodegg.com", "creatorexchange.io", "playstationlifestyle.net", "bloxinformer.com", "reddit.com",
+  "silvergames.com", "y8.com", "kbhgames.com", "lagged.com", "gameflare.com", "kongregate.com",
+  "newgrounds.com", "coolmathgames.com", "gamepix.com", "twoplayergames.org", "playminigames.net",
+  "y9freegames.com", "minijuegos.com", "1001games.com", "gamesgames.com", "armorgames.com", "friv.com"
 ]);
 const SERP_STOP_WORDS = new Set(["the","of","a","an","in","on","to","for","and","or","at","by","from","with","is","my","your"]);
 const SERP_GENERIC_WORDS = new Set([
@@ -241,24 +244,53 @@ async function braveHosts(query, c) {
  * 所以它只适合"每轮少量 + 长间隔"，成功率高度依赖当时的 IP 与配额；
  * 失败会被记成 failures 并保持「未测」（**绝不写负缓存**）。
  */
-async function ddgHosts(query, c) {
-  const r = await fetch(DDG + encodeURIComponent(query), {
+async function yahooHosts(query, c) {
+  const r = await fetch("https://search.yahoo.com/search?p=" + encodeURIComponent(query), {
     headers: { "user-agent": UA, "accept-language": "en-US,en;q=0.9" },
-    signal: AbortSignal.timeout(c.timeoutMs || 25000),
+    signal: AbortSignal.timeout((c && c.timeoutMs) || 20000),
   });
-  if (!r.ok) throw new Error("HTTP " + r.status + (r.status === 202 ? "（被限流/反爬页）" : ""));
+  if (!r.ok) throw new Error("Yahoo HTTP " + r.status);
   const html = await r.text();
-  if (!/result__a/.test(html)) {
-    // 明确的"无结果"是有效测量（真的没人占位）；其余一律当失败，绝不写缓存
-    if (/no results/i.test(html)) return [];
-    throw new Error("结果页结构变了/被挑战（" + html.length + "B）");
-  }
   const hosts = [];
-  for (const m of html.matchAll(/uddg=([^&"']+)/g)) {
-    try { hosts.push(new URL(decodeURIComponent(m[1])).href); } catch { /* 解不开的链接直接丢 */ }
+  for (const m of html.matchAll(/RU=(https?%3A%2F%2F[^/]+)\/RK=/gi)) {
+    try {
+      const u = decodeURIComponent(m[1]);
+      const h = new URL(u).hostname.toLowerCase();
+      if (!/(^|\.)(yahoo\.com|bing\.com|microsoft\.com|s\.yimg\.com)$/.test(h)) {
+        hosts.push(new URL(u).href);
+      }
+    } catch { /* ignore */ }
   }
-  if (!hosts.length) throw new Error("结果页里没解析出链接（结构可能变了）");
+  if (!hosts.length) throw new Error("Yahoo 结果页未解析出有效外链");
   return hosts;
+}
+
+async function ddgHosts(query, c) {
+  try {
+    const r = await fetch(DDG + encodeURIComponent(query), {
+      headers: { "user-agent": UA, "accept-language": "en-US,en;q=0.9" },
+      signal: AbortSignal.timeout(c.timeoutMs || 20000),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status + (r.status === 202 ? "（被限流/反爬页）" : ""));
+    const html = await r.text();
+    if (!/result__a/.test(html)) {
+      if (/no results/i.test(html)) return [];
+      throw new Error("结果页结构变了/被挑战（" + html.length + "B）");
+    }
+    const hosts = [];
+    for (const m of html.matchAll(/uddg=([^&"']+)/g)) {
+      try { hosts.push(new URL(decodeURIComponent(m[1])).href); } catch { /* 解不开的链接直接丢 */ }
+    }
+    if (!hosts.length) throw new Error("结果页里没解析出链接（结构可能变了）");
+    return hosts;
+  } catch (ddgErr) {
+    // DDG 触发 202 反爬挑战或超时时，自动无缝回退 Yahoo (Bing 索引)
+    try {
+      return await yahooHosts(query, c);
+    } catch {
+      throw ddgErr;
+    }
+  }
 }
 
 /**
@@ -548,6 +580,7 @@ export async function enrichSerpComp(items, cfg) {
     //    按上面的口径它们永远过不了门槛 → 永久「未测」死角。
     //    而这里面恰恰有真游戏（实测样本：`aion 2` / `fire emblem` / `horizon forbidden west`）。
     //    → 改用**内容面**当门槛：有 ≥ `minWords`（默认 3）个可做词 = 有东西可写，才值得查竞争。
+    if (g.src === "poki" || g.src === "crazygames" || (g.src === "itch" && /popular|top-rated|hot/i.test(String(g.srcList || "")))) return true;
     return (g.words || []).length >= (c.minWords == null ? 3 : c.minWords);
   };
 
@@ -610,7 +643,17 @@ export async function enrichSerpComp(items, cfg) {
     const st = g.stats || {};
     return (st.visits != null && st.visits >= 1e8) || (st.ratings != null && st.ratings >= 1e7);
   };
-  todo.sort((a, b) => (saturated(a) ? 1 : 0) - (saturated(b) ? 1 : 0) || demandOf(b) - demandOf(a));
+  const isFreshCandidate = (g) => {
+    const a = ageDaysOf(g);
+    if (a != null && a <= 21) return true;
+    if (g.first && (now - new Date(g.first).getTime()) / 86400000 <= 14) return true;
+    return false;
+  };
+  todo.sort((a, b) =>
+    (saturated(a) ? 1 : 0) - (saturated(b) ? 1 : 0) ||
+    (isFreshCandidate(b) ? 1 : 0) - (isFreshCandidate(a) ? 1 : 0) ||
+    demandOf(b) - demandOf(a)
+  );
 
   for (const g of todo.slice(0, c.maxPerRun || 12)) {
     out.tested++;

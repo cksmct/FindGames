@@ -38,7 +38,10 @@ import { enrichSerpComp, SERP_RULES } from "./lib/serp.mjs";
 import { pushQueue, peekQueue, dropQueue, loadQueue } from "./lib/queue.mjs";
 import { buildWatchlist } from "./lib/watchlist.mjs";
 import { verifyEntities } from "./lib/entity.mjs";
-import { runAiRadar } from "./lib/ai-radar.mjs";
+import { runAiRadar, runToolSitemapsOnly } from "./lib/ai-radar.mjs";
+import { runMinigamesRadar } from "./lib/minigames.mjs";
+import { runChallengerRadar } from "./lib/challenger.mjs";
+import { runSiteStats } from "./lib/site-stats.mjs";
 
 const t0 = Date.now();
 const args = parseArgs();
@@ -54,6 +57,9 @@ if (args["no-sources"]) cfg.games.sources = { roblox: false, steam: false, appst
 if (args["no-watchlist"]) cfg.watchlist = { ...(cfg.watchlist || {}), enabled: false };
 if (args["only-watchlist"]) cfg._onlyWatchlist = true;
 if (args["only-ai"]) { await runAiRadar(cfg, { force: true }); process.exit(0); }
+if (args["only-tool-sitemaps"]) { await runToolSitemapsOnly(cfg, { force: true }); process.exit(0); }
+if (args["only-minigames"]) { await runMinigamesRadar(cfg, { force: true }); process.exit(0); }
+if (args["only-challenger"]) { await runChallengerRadar(cfg, { force: true }); process.exit(0); }
 // 🆕 2026-09-30：潜伏共测的一次性全量入口（--wl-cmp-max 200 一次铺满；缺省按 watchlist.compare.maxPerRun 逐轮增量补齐）
 if (args["wl-cmp-max"] != null) cfg._wlCmpMax = Number(args["wl-cmp-max"]);
 // 把浏览器里另存的 BloxInformer 页面直接喂进来（无视保鲜期检查，因为是你刚存的）
@@ -88,6 +94,27 @@ if (cfg.watchlist?.enabled !== false) {
 if (cfg._onlyWatchlist) {
   log("ok", `仅潜伏清单模式，完成。用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   process.exit(0);
+}
+
+// ── 0.5 AI & 工具新词雷达 & 站点数据（不依赖 Google Trends 热搜，独立于热搜熔断之前执行）──
+if (!args["no-ai"] && !cfg._onlyGames && !cfg._onlyWatchlist) {
+  try {
+    await runAiRadar(cfg, { force: Boolean(args["force-ai"]) });
+  } catch (e) {
+    log("warn", `AI 雷达调度异常（不影响主流程）：${e.message}`);
+  }
+}
+// 📈 站点数据（GSC / GA4 / Bing）：内部按 siteStats.refreshHours（默认 6h）节流，失败不影响主流程
+if (!args["no-site-stats"] && !cfg._onlyGames && !cfg._onlyWatchlist) {
+  try { await runSiteStats(cfg); } catch (e) { log("warn", `站点数据采集异常（不影响主流程）：${e.message}`); }
+}
+// 🕹️ H5 在线小游戏专属雷达（GameDistribution + GameMonetize + H5 站群 + Google Trends 专属验证）
+if (!args["no-minigames"] && !cfg._onlyGames && !cfg._onlyWatchlist) {
+  try { await runMinigamesRadar(cfg); } catch (e) { log("warn", `H5 小游戏雷达异常（不影响主流程）：${e.message}`); }
+}
+// ⚔️ 反超机会雷达（全品类真需求 + SERP 弱对手/新站体检）
+if (!args["no-challenger"] && !cfg._onlyGames && !cfg._onlyWatchlist) {
+  try { await runChallengerRadar(cfg); } catch (e) { log("warn", `反超机会雷达异常（不影响主流程）：${e.message}`); }
 }
 
 // ── 1. 采集热搜 ──
@@ -518,8 +545,11 @@ function curvePriority(g) {
         reason: "目录直收（" + it.source + (it.kind ? ":" + it.kind : "") + " · 无 Trends 曲线）",
         src: it.source,
         srcUrl: it.url || "",
-        srcList: it.kind || it.list || "",
+        srcList: it.list || it.kind || "",
         srcCreated: it.created || "",
+        srcRank: it.rank || null,
+        developer: it.developer || "",
+        browserPlayable: Boolean(it.browserPlayable || it.source === "poki" || it.source === "crazygames"),
         direct: true,
         cats: [], geos: [(cfg.games.geos || ["US"])[0]], rising: [], words: [],
       });
@@ -973,7 +1003,9 @@ function curvePriority(g) {
     const valueOf = (g) => {
       const st = g.stats || {};
       let v = 0;
-      if (st.created || st.visits != null || st.playing != null || st.ratings != null) v += 2;
+      const isWebCatalog = g.src === "poki" || g.src === "crazygames" || (g.src === "itch" && g.browserPlayable !== false);
+      if (st.created || st.visits != null || st.playing != null || st.ratings != null || isWebCatalog) v += 2;
+      if (g.src === "poki" || g.src === "crazygames" || (g.src === "itch" && /popular|top-rated|hot/i.test(String(g.srcList || "")))) v += 1;
       if ((g.series || []).length >= 2 && !g.cooled) v += 2;
       if ((g.words || []).length >= retMinWords) v += 2;
       if (g.serp && g.serp.dedicated != null) v += 3;
@@ -1189,11 +1221,4 @@ writeState(cfg, {
   lastFailures: failures,
 });
 
-if (!args["no-ai"] && !cfg._onlyGames && !cfg._onlyWatchlist) {
-  try {
-    await runAiRadar(cfg, { force: Boolean(args["force-ai"]) });
-  } catch (e) {
-    log("warn", `AI 雷达调度异常（不影响主流程）：${e.message}`);
-  }
-}
 log("ok", `全部完成，用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);

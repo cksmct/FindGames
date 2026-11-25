@@ -14,13 +14,14 @@ export const CAT = {
 
 // ── 噪音规则：给出"为什么这条对做站点的人没用"的短标签 ──
 const ADULT = /\b(porn|xxx|sex|nude|escort|onlyfans|xnxx|xvideos)\b/i;
-const WEATHER_WORDS = /\b(weather|rain|storm|typhoon|hurricane|monsoon|temperature|forecast|snow|flood|cyclone|heatwave|earthquake|tsunami|wildfire|volcano|tornado|outbreak|e coli|bom melbourne)\b/i;
+const WEATHER_WORDS = /(?:\b(?:weather|rain|storm|typhoon|hurricane|monsoon|temperature|forecast|snow|flood|cyclone|heatwave|earthquake|tsunami|wildfire|volcano|tornado|outbreak|e coli|bom melbourne|tiempo de|alerta extremo|tempestade|pron[oó]stico|m[eé]t[eé]o|wetter)\b|天気|날씨)/i;
 const RE_ONE_TOKEN = /^[\p{L}\p{N}][\p{L}\p{N}'-]*$/u;
 
 const NOISE_RULES = [
   { label: "敏感", test: (q) => ADULT.test(q) },
   { label: "天气", test: (q, cats) => cats.includes(CAT.CLIMATE) || WEATHER_WORDS.test(q) },
-  { label: "体育", test: (q, cats) => cats.length > 0 && cats.every((c) => c === CAT.SPORTS) },
+  { label: "体育", test: (q, cats) => (cats.length > 0 && cats.every((c) => c === CAT.SPORTS)) || (cats.includes(CAT.SPORTS) && /\b(vs\.?|x|score|match|highlights|lineup|standings|live)\b/i.test(q)) || /\b[a-z\u00c0-\u024f]{3,}\s+(?:vs\.?|x)\s+[a-z\u00c0-\u024f]{3,}\b/i.test(q) },
+  { label: "金融/日常", test: (q) => /\b(gold rate|silver rate|petrol price|diesel price|share price|stock price|ipo stocks?|lottery result|powerball|mega millions)\b/i.test(q) },
   { label: "政治", test: (q, cats) => cats.includes(CAT.POLITICS) },
   { label: "纯人名词", test: (q, cats) => {
       const words = q.trim().split(/\s+/);
@@ -448,7 +449,7 @@ const GENERIC_GAME_WORD = new Set([
   "super", "ultra", "mega", "mini", "tiny", "big", "little", "good", "bad",
 ]);
 
-const NON_GAME_REL_NOISE = /\b(society|literary|pie|recipe|recipes|soup|salad|mashed|baked|boiled|fried|calories|nutrition|novel|book|author|netflix|imdb|rotten tomatoes)\b/i;
+const NON_GAME_REL_NOISE = /\b(society|literary|pie|recipe|recipes|soup|salad|mashed|baked|boiled|fried|calories|nutrition|novel|book|author|netflix|imdb|rotten tomatoes|movie|movies|film|trailer\s+19\d\d|trailer\s+20[01]\d|sewing\s+machine|near\s+me|lyrics|meaning|definition|dictionary|translate|synonym|weather|stock\s+price|restaurant|hotel|flights?\s+from|flights?\s+to|how\s+long\s+is\s+a\s+flight|hulu|amazon\s+prime|sacha\s+baron|cast\s+of|actor|actress)\b/i;
 
 /** 把游戏名切成实词（长度 ≥3，去停用词；CJK 按空格切也一样work） */
 export function tokensOf(name) {
@@ -477,7 +478,7 @@ export function relevantTo(word, tokens) {
     const t0 = tokens[0];
     const GAME_INTENT_RE = /\b(codes?|wiki|guide|tier\s*list|build|steam|roblox|release|update|gameplay|download|mod|script|discord|trello|map|boss|quest|characters?|weapons?|items?|walkthrough|review|price|ps5|xbox|switch|pc|ios|apk|game|badges?|obby)\b/i;
     const COMMON_SINGLE_NOUN = /^(dogs?|cats?|cars?|fish|birds?|horses?|animals?|pets?|food|fruits?|potato|apple|banana|pizza|burger|coffee|house|home|room|hotel|hospital|school|prison|jail|mall|shop|store|market|bank|farm|park|zoo|city|town|village|island|world|earth|moon|sun|stars?|sky|space|ocean|sea|river|lake|forest|mountain|cave|desert|snow|rain|fire|water|wind|ice|gold|silver|iron|diamond|stone|rock|wood|paper|book|music|song|dance|movie|film|show|news|time|life|love|war|peace|king|queen|prince|princess|knight|ninja|pirate|zombie|vampire|ghost|demon|angel|dragon|monster|alien|robot|hero|villain|baby|kid|boy|girl|man|woman|family|friend|boss|work|job|money|cash|rich|poor|fast|slow|big|small|tall|short|long|high|low|hot|cold|warm|cool|dark|light|bright|black|white|red|blue|green|yellow|pink|purple|orange|brown|grey|gray|dead|alive|good|bad|evil|crazy|wild|free|lost|found|hidden|secret|magic|power|speed|jump|run|fly|swim|drive|ride|fight|shoot|kill|die|eat|drink|sleep|dream|play|win|lose|find|seek|hide|escape|survive|build|craft|mine|dig|fish|hunt|cook|bake|clean|wash|paint|draw|write|read)$/i;
-    if (COMMON_SINGLE_NOUN.test(t0) || GENERIC_GAME_WORD.has(t0) || t0.length <= 4) {
+    if (COMMON_SINGLE_NOUN.test(t0) || GENERIC_GAME_WORD.has(t0) || t0.length <= 4 || w === "the " + t0) {
       return GAME_INTENT_RE.test(w);
     }
     return matched.length === 1;
