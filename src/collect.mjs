@@ -17,8 +17,9 @@
 import path from "node:path";
 import { loadConfig, parseArgs, log, iso, sleep, pMap, readJson, writeJson, dataPath } from "./lib/util.mjs";
 import { recordRound } from "./lib/verdict-history.mjs";
-import { createSession, collectGeo } from "./lib/trends.mjs";
-import { fetchInterest, hypeRatio, enrichCompare, enrichCurveRefresh, enrichBaseline } from "./lib/interest.mjs";
+import { createSession, collectGeo, isTrendsRateLimited } from "./lib/trends.mjs";
+import { fetchInterest, hypeRatio, enrichCompare, enrichCurveRefresh, enrichBaseline, evaluateSustainedDemand, buildCompareQuery, analyzeCompareCurve } from "./lib/interest.mjs";
+import { expandGameLongTails } from "./lib/demand-discovery.mjs";
 import {
   noiseLabel, gameCandidate, scoreKeyword, scoreBreakdown, officialDemandScore, matchWatch, tokensOf, SCORE_VERSION, relevantTo,
   feedbackVerdict, SCORE_RULES, AAA_FRANCHISES, looksNonEnglish,
@@ -42,6 +43,74 @@ import { runAiRadar, runToolSitemapsOnly } from "./lib/ai-radar.mjs";
 import { runMinigamesRadar } from "./lib/minigames.mjs";
 import { runChallengerRadar } from "./lib/challenger.mjs";
 import { runSiteStats } from "./lib/site-stats.mjs";
+import { evaluateGuideDepth, buildDailyTriagePool } from "./lib/guide-depth.mjs";
+
+async function backfillGameGuideWords(list, cfg, maxPerRun = 25) {
+  const cachePath = dataPath(cfg, ".game-words-suggest.json");
+  const cache = readJson(cachePath, {}) || {};
+  const nowMs = Date.now();
+  const ttlMs = 14 * 86400_000;
+  let dirty = false;
+  let filled = 0;
+  let cleanedCount = 0;
+  let runCount = 0;
+  const GAME_ANCHOR_RE = /\b(codes?|wiki|guide|tier\s*list|roblox|steam|game|gameplay|script|trello|discord|update|boss|quest|build|obby|badges?|items?|characters?|map|walkthrough)\b/i;
+
+  for (const g of list || []) {
+    if (!g || !g.name) continue;
+    const nameTokens = tokensOf(g.name);
+    const baseWords = String(g.name).trim().split(/\s+/);
+    const isAmbiguousShort = baseWords.length <= 2 && (g.name.length <= 12 || /^(skiing|hour\s*\d+|house\s*\d+|light\s+up|gnomes|mandy|victory)$/i.test(g.name));
+
+    // 1. 先清洗存量脏词（如 kim jong un skiing / light up christmas headband / house 13 actress）
+    if (Array.isArray(g.words) && g.words.length) {
+      const cleaned = g.words.filter((w) => {
+        const low = String(w || "").toLowerCase().trim();
+        if (!relevantTo(low, nameTokens)) return false;
+        if (isAmbiguousShort && !GAME_ANCHOR_RE.test(low)) return false;
+        return true;
+      });
+      if (cleaned.length !== g.words.length) {
+        g.words = cleaned;
+        cleanedCount++;
+      }
+    }
+    // 同步复算存量 cmp 的碰撞标记（使新碰撞规则立即对存量生效，无需苦等 7 天缓存过期）
+    if (g.cmp) {
+      const col = analyzeCompareCurve(g.cmp, g);
+      g.cmp.collision = col.collision;
+      g.cmp.collisionReason = col.reason || "";
+    }
+
+    if (!evaluateSustainedDemand(g.cmp).ok && !((g.stats?.playing || 0) >= 300 || (g.stats?.visits || 0) >= 1e6)) continue;
+    const curWords = Array.isArray(g.words) ? g.words : [];
+    const k = String(g.name).trim().toLowerCase();
+    const hit = cache[k];
+    let extra = null;
+    if (hit && hit.at && nowMs - Date.parse(hit.at) < ttlMs && Array.isArray(hit.words)) {
+      extra = hit.words.filter((w) => {
+        const low = String(w || "").toLowerCase().trim();
+        return relevantTo(low, nameTokens) && (!isAmbiguousShort || GAME_ANCHOR_RE.test(low));
+      });
+    } else if (curWords.length < 3 && runCount < maxPerRun) {
+      extra = await expandGameLongTails(g.name, g.src || "");
+      cache[k] = { words: extra, at: iso() };
+      dirty = true;
+      runCount++;
+    }
+    if (extra && extra.length) {
+      const merged = Array.from(new Set([...curWords, ...extra])).slice(0, 12);
+      if (merged.length > curWords.length) {
+        g.words = merged;
+        filled++;
+      }
+    }
+  }
+  if (dirty) writeJson(cachePath, cache, true);
+  if (cleanedCount) log("dim", `  攻略长尾词反污染清洗：净除跨界噪音 ${cleanedCount} 个游戏`);
+  if (filled) log("dim", `  攻略长尾词 Autocomplete 补齐：${filled} 条（新查 ${runCount} 条）`);
+  return filled;
+}
 
 const t0 = Date.now();
 const args = parseArgs();
@@ -59,7 +128,20 @@ if (args["only-watchlist"]) cfg._onlyWatchlist = true;
 if (args["only-ai"]) { await runAiRadar(cfg, { force: true }); process.exit(0); }
 if (args["only-tool-sitemaps"]) { await runToolSitemapsOnly(cfg, { force: true }); process.exit(0); }
 if (args["only-minigames"]) { await runMinigamesRadar(cfg, { force: true }); process.exit(0); }
-if (args["only-challenger"]) { await runChallengerRadar(cfg, { force: true }); process.exit(0); }
+if (args["only-challenger"]) {
+  await runChallengerRadar(cfg, { force: true, drainAllRoots: Boolean(args["drain-free"]), maxSerpOverride: args["drain-free"] ? 45 : null });
+  process.exit(0);
+}
+if (args["only-games-boost"]) {
+  const gDoc = readJson(dataPath(cfg, "games.json"), null);
+  if (!gDoc || !Array.isArray(gDoc.items)) { log("warn", "games.json 不存在，跳过 --only-games-boost"); process.exit(1); }
+  cfg._serpMaxPerRun = Number(args["serp-max"] || 70);
+  const sr = await enrichSerpComp(gDoc.items, cfg);
+  const wg = await backfillGameGuideWords(gDoc.items, cfg, Number(args["words-max"] || 70));
+  writeGames(cfg, gDoc.items, gDoc.meta || {});
+  log("ok", `games-boost 完成：SERP 补测 ${sr.tested}（成功 ${sr.ok}）· 攻略长尾词补齐 ${wg} 条`);
+  process.exit(0);
+}
 // 🆕 2026-09-30：潜伏共测的一次性全量入口（--wl-cmp-max 200 一次铺满；缺省按 watchlist.compare.maxPerRun 逐轮增量补齐）
 if (args["wl-cmp-max"] != null) cfg._wlCmpMax = Number(args["wl-cmp-max"]);
 // 把浏览器里另存的 BloxInformer 页面直接喂进来（无视保鲜期检查，因为是你刚存的）
@@ -521,6 +603,12 @@ function curvePriority(g) {
       if (excludeAAA && AAA_FRANCHISES.test(String(it.name || "").trim())) continue;
       // 🆕 英文闸（2026-09-25）：目录里也有大量非英文名（实测 34 条来源型带重音字母：appstore 17 / itch 14）
       if (englishOnly && looksNonEnglish(String(it.name || ""))) continue;
+      // 🆕 攻略深度闸：纯消消乐 / 超休闲手游直接跳过目录直收，不占库容与 SERP 配额
+      const gd = evaluateGuideDepth({ name: it.name, desc: it.desc || "", src: it.source });
+      if (gd.isMatch3 && (it.source === "appstore" || it.source === "googleplay")) {
+        done.push(key);
+        continue;
+      }
       // 🛑 2026-09-24 实测纠偏：**低优先级 ≠ 不该收**。
       //    原规则「prio < minPrio 一律不收」把 Google Play **整源**挡在门外：
       //    Play 没有新游入口 → 全部条目都是热榜 → queue.mjs 一律给 prio 1
@@ -549,6 +637,7 @@ function curvePriority(g) {
         srcCreated: it.created || "",
         srcRank: it.rank || null,
         developer: it.developer || "",
+        ...(it.desc ? { desc: it.desc } : {}),
         browserPlayable: Boolean(it.browserPlayable || it.source === "poki" || it.source === "crazygames"),
         direct: true,
         cats: [], geos: [(cfg.games.geos || ["US"])[0]], rising: [], words: [],
@@ -752,20 +841,23 @@ function curvePriority(g) {
   const rlStop = cfg.games.rateLimitStop ?? 2;
   let consecutive429 = 0;
   for (const c of todo) {
-    // 🆕 2026-10-10：**不再把非白名单地区的词回退到 US 取曲线** ——
-    //   实测 Lagos Life：词只在 NG 有量，回退到 US 取到的是一条与该词无关的曲线（甚至取不到
-    //   → hasCurve=false → 二次丢弃）。既然它是在 c.geo 热起来的，就在 c.geo 取。
+    if (isTrendsRateLimited()) {
+      log("dim", `  游戏曲线跳过剩余候选：Google Trends 处于全局 429 熔断保护中`);
+      break;
+    }
     const geo = c.geo || (cfg.games.geos || ["US"])[0];
     const key = c.q.toLowerCase();
     const prev = known.get(key);
     const needRelated = !!c.needRelated; // 已由候选筛选阶段判定
     await sleep(cfg.games.delayMs ?? 2500);
 
-    // 先单独取曲线：**让"取不到曲线"和"曲线是空的"都能被统一处理**
+    // 先单独取曲线：泛词名自动附加 roblox/game 消歧后缀，防止把全网滑雪/日常词热度张冠李戴
     let curve = null;
     let curveErr = null;
+    const srcHint = (c.srcInfo && c.srcInfo.source) || (prev && prev.src) || "";
+    const curveQuery = srcHint ? buildCompareQuery(c.q, "game", { src: srcHint }) : c.q;
     try {
-      curve = await fetchInterest(session, c.q, geo, {
+      curve = await fetchInterest(session, curveQuery, geo, {
         timeframe: cfg.games.timeframe || "now 7-d",
         sampleEveryHours: cfg.games.sampleEveryHours || 4,
         withRelated: needRelated,
@@ -1131,6 +1223,14 @@ function curvePriority(g) {
   if (serpRes.tested || serpRes.cached) {
     log("info", `自动竞争核查（SERP）：本轮测 ${serpRes.tested}（成功 ${serpRes.ok} · 失败 ${serpRes.failed}）· 沿用缓存 ${serpRes.cached}`);
   }
+  await backfillGameGuideWords(list, cfg, 25);
+  // 将存量活跃游戏的干净攻略长尾词同步保鲜汇入词池，确保词池始终拥有完整的 xxx codes / tier list 攻略词库
+  for (const g of list) {
+    if (!g || !Array.isArray(g.words) || !g.words.length) continue;
+    for (const w of g.words) {
+      gameKw.push({ q: w, parents: [g.name], geo: g.geos?.length ? g.geos.slice(0, 2) : ["US"], count: 0 });
+    }
+  }
 
   // ── 小基准刻度（2026-09-25 新增）──
   // 回答「这个小游戏到底有没有可行情」：候选 + 小量级参照词（gimkit/blooket 这类，绝不是 GPTs）
@@ -1189,7 +1289,21 @@ function curvePriority(g) {
   } catch (e) {
     log("warn", `  判级历史留档失败（不影响产物）：${e.message}`);
   }
-  if (histRes) log("dim", `  判级历史：本轮 ${histRes.rows} 行（变化 ${histRes.changed}，含每轮一行分布）· 累计 ${histRes.lines} 行`);  writeGames(cfg, list, { scoring: SCORE_RULES, serp: SERP_RULES });
+  if (histRes) log("dim", `  判级历史：本轮 ${histRes.rows} 行（变化 ${histRes.changed}，含每轮一行分布）· 累计 ${histRes.lines} 行`);
+  // ── 每日三渠道精选池（itch.io newest Web / Steam 新品愿望单 / Roblox Rising 各 5 个）──
+  try {
+    const watchSnap = readJson(dataPath(cfg, "watchlist.json"), null);
+    const dp = buildDailyTriagePool(cfg, {
+      srcCandidates: src,
+      games: list,
+      watchItems: watchSnap?.items || [],
+      perChannel: 5,
+    });
+    log("ok", `输出 data/daily-pool.json（今日三渠道精选：itch ${dp.stats.itch} · Steam ${dp.stats.steam} · Roblox ${dp.stats.roblox}）`);
+  } catch (e) {
+    log("warn", `  今日三渠道精选池生成失败（不影响主流程）：${e.message}`);
+  }
+  writeGames(cfg, list, { scoring: SCORE_RULES, serp: SERP_RULES });
   log("ok", `输出 data/games.json（${list.length} 个，本轮新增 ${added}，挖到攻略词 ${kwAdded} 个）`);
   if (statRes.mode === "on") {
     const rbx = list.filter((x) => x.stats?.visits != null).length;

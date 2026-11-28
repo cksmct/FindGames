@@ -87,11 +87,30 @@ export function buildKeywordPool(fresh, cfg, gameKw = []) {
     it.geo = (it.geo || []).slice(0, 8);
   }
   const rank = (it) => KIND_RANK[it.kind] ?? 0;
-  items.sort((a, b) => rank(b) - rank(a) || (b.count || 0) - (a.count || 0) || (b.vol || 0) - (a.vol || 0));
+  const sortFn = (a, b) => (b.count || 0) - (a.count || 0) || (b.vol || 0) - (a.vol || 0) || String(b.last || "").localeCompare(String(a.last || ""));
 
+  // 分桶保底配额：彻底根治 7 天累积的 2 万+ 条 trending 新闻热搜把 game（攻略词）和 related（相关长尾词）100% 截断清零的 Bug！
   const CAP = cfg.pool?.maxItems || 20000;
+  const gameItems = items.filter((x) => x.kind === "game").sort(sortFn);
+  const relatedItems = items.filter((x) => x.kind === "related").sort(sortFn);
+  const trendingItems = items.filter((x) => x.kind !== "game" && x.kind !== "related").sort(sortFn);
+
+  const gameCap = Math.min(gameItems.length, Math.max(4000, Math.round(CAP * 0.25)));
+  const relatedCap = Math.min(relatedItems.length, Math.max(8000, Math.round(CAP * 0.45)));
+  const trendingCap = Math.max(0, CAP - gameCap - relatedCap);
+
+  const keptGame = gameItems.slice(0, gameCap);
+  const keptRelated = relatedItems.slice(0, relatedCap);
+  const keptTrending = trendingItems.slice(0, trendingCap);
+
+  const remainingSlots = Math.max(0, CAP - keptGame.length - keptRelated.length - keptTrending.length);
+  const extra = remainingSlots > 0
+    ? [...gameItems.slice(gameCap), ...relatedItems.slice(relatedCap), ...trendingItems.slice(trendingCap)].slice(0, remainingSlots)
+    : [];
+
   const truncated = items.length > CAP;
-  items = items.slice(0, CAP);
+  items = [...keptGame, ...keptRelated, ...keptTrending, ...extra]
+    .sort((a, b) => rank(b) - rank(a) || sortFn(a, b));
 
   writeJson(file, { updated: now, total: items.length, truncated, items });
   return {

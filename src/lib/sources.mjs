@@ -67,6 +67,7 @@ export async function fetchRoblox() {
         seen.add(key);
         out.push({
           name, rawName: raw, source: "roblox", list,
+          kind: /up[- _]?and[- _]?coming|rising|trending|new/i.test(`${s.sortId || ""} ${list}`) ? "rising" : "discover",
           universeId: g.universeId || 0,
           players: g.playerCount || 0,
           url: g.universeId ? "https://www.roblox.com/games/" + (g.rootPlaceId || g.universeId) : "",
@@ -153,6 +154,14 @@ export async function fetchSteamPopularUpcoming(limit = 40) {
   return { items, total };
 }
 
+/** Steam 官方「新品与热门」（New & Trending）：质量远高于纯时间倒序 Released_DESC */
+export async function fetchSteamNewTrending(limit = 40) {
+  const url = STEAM + "/search/results/?query=&start=0&count=" + limit +
+    "&category1=998&filter=popularnew&infinite=1&cc=us&l=en";
+  const { items } = await steamSearch(url, "popular-new");
+  return items.map((it, idx) => ({ ...it, rank: idx + 1, list: "Steam New & Trending" }));
+}
+
 /**
  * Roblox 指定榜单（默认取 up-and-coming）。
  *
@@ -197,7 +206,9 @@ export async function collectSourceCandidates(cfg) {
   const g = cfg.games || {};
   const on = (k) => (g.sources ? g.sources[k] !== false : true);
   const jobs = [];
+  if (on("roblox")) jobs.push(["roblox-rising", () => fetchRobloxSortGames(["up-and-coming", "top-trending", "up_and_coming", "rising"], 60)]);
   if (on("roblox")) jobs.push(["roblox", () => fetchRoblox()]);
+  if (on("steam")) jobs.push(["steam-popularnew", () => fetchSteamNewTrending(40)]);
   if (on("steam")) jobs.push(["steam", () => fetchSteamFeatured()]);
   if (on("steam")) jobs.push(["steam-new", () => fetchSteamList(g.steamListCount || 60, false)]);
   if (on("steam")) jobs.push(["steam-upcoming", () => fetchSteamList(g.steamUpcomingCount || 40, true)]);
@@ -706,12 +717,18 @@ export async function fetchItch(cfg) {
           seen.add(key);
           rank++;
           const created = ((b.match(/<createDate>([\s\S]*?)<\/createDate>/) || [])[1] || "").trim();
+          const rawDesc = ((b.match(/<description>([\s\S]*?)<\/description>/) || [])[1] || "");
+          const desc = unescape(rawDesc.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " "))
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 260);
           out.push({
             name, rawName: name, source: "itch",
             kind: isPopularFeed ? "hot" : "new",
             list: (isTopRated ? "itch web top-rated p" : isPopularFeed ? "itch web new&popular p" : "itch web newest p") + page,
             rank,
             developer: ((b.match(/<dc:creator>([\s\S]*?)<\/dc:creator>/) || [])[1] || "").trim(),
+            desc,
             // 🆕 XML feed 独有的**上架日期**（HTML 页面拿不到）→ 能判"多久前上架的"
             created,
             price: ((b.match(/<price>([\s\S]*?)<\/price>/) || [])[1] || "").trim(),

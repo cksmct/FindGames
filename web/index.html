@@ -43,6 +43,7 @@
     </div>
   </details>
 </nav>
+<div id="backlog-bar" style="max-width:1280px;margin:0 auto 10px;padding:0 16px;"></div>
 
 <main>
   <!-- 热词 / 留档 共用的筛选区 -->
@@ -120,6 +121,13 @@
         <button type="button" data-goto-tab="games">📡 全部新游流水线</button>
       </span>
     </div>
+    <details class="daily-pool-box" id="daily-pool-box" open>
+      <summary>
+        <span>📥 <b>今日三渠道精选池</b>（第 1 步先收集 · 剔除纯消消乐，只留有机制/道具/Boss/Codes 攻略深度的鲜货 → 第 2 步一键验尸）</span>
+        <span class="meta" id="daily-pool-meta">加载中…</span>
+      </summary>
+      <div class="daily-pool-grid" id="daily-pool-grid"></div>
+    </details>
     <p class="hint">按<b>建站可做性</b>排序：<b>需求规模</b>（访问量／在线人数，越大越好）
       ＋ <b>内容面</b>（能做的页面数）＋ <b>新鲜度</b>（距上线多久，越老越难挤）
       ，再乘 <b>竞争</b>（分高 = 竞争低；优先用人工 SERP 核查，其次用上线时长推断，都没有则标「竞争未测」）。
@@ -168,7 +176,8 @@
         <input id="pick-q" type="search" placeholder="按游戏名筛…（潜伏列表的「在「建站推荐」里看 →」会跳到这）" />
       </span>
       <span class="group" id="pick-sort">
-        <button data-psort="verdict" class="on">🎯 结论优先</button>
+        <button data-psort="fresh_rec" class="on">🆕 最新推荐优先</button>
+        <button data-psort="verdict">🎯 结论优先</button>
         <button data-psort="newest">🆕 最近上线</button>
         <button data-psort="oldest">🕰 最早上线</button>
         <button data-psort="dim:score">🔢 按可做性分</button>
@@ -186,11 +195,12 @@
   </section>
 
   <section id="panel-challenger" hidden>
-    <p class="hint"><b>⚔️ 全品类反超机会雷达</b>：打破赛道限制（AI / 工具 / H5 小游戏 / 新游攻略 / 泛 Web 实用词全覆盖），用 <b>3 道硬漏斗</b>筛出真正适合个人新站切入的标的：<b>① Google Trends 实测有搜索量</b> → <b>② SERP 首页体检（找帖子占坑 / 独立小站存活 / 建站不足 1 年的新站）</b> → <b>③ 自动给出改进反超打法</b>。</p>
+    <p class="hint"><b>⚔️ 全品类反超机会雷达 V2</b>：打通 <b>220+ 全品类词根 Google 下拉裂变</b> + <b>5 家非 AI 标杆工具站（OmniCalculator / InchCalculator / RapidTables / TinyWow / Calculator.net）</b> + AI/小游戏/攻略 全库。严格用 <b>四层漏斗（下拉/标杆找真需求 → 30 天持续均值验真 → SERP 首页体检 + 域名月龄 → 需求 50 + 反超 50 极简二维评分）</b> 筛出新站真正打得过的词。</p>
     <div class="fbar" id="ch-bar">
       <span class="group" id="ch-track">
         <button data-chtrack="all" class="on">全部赛道</button>
-        <button data-chtrack="tool">🛠️ Web 工具</button>
+        <button data-chtrack="calc">🧮 常规工具/计算器</button>
+        <button data-chtrack="tool">🛠️ AI/多媒体工具</button>
         <button data-chtrack="ai">🤖 AI 应用</button>
         <button data-chtrack="minigame">🕹️ H5 小游戏</button>
         <button data-chtrack="guide">📖 游戏攻略</button>
@@ -203,6 +213,10 @@
         <button data-changle="dotcom">🟢 .com未注册</button>
       </span>
       <button id="ch-audited-btn" class="toggle on">✅ 仅看已过 SERP 体检</button>
+      <span class="group" id="ch-sort">
+        <button data-chsort="newest" class="on">🆕 最新推荐优先</button>
+        <button data-chsort="score">🔥 按综合分</button>
+      </span>
       <input id="ch-search" type="search" placeholder="筛选反超词 / 竞品域名…" />
       <span class="meta" id="ch-meta"></span>
     </div>

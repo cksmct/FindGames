@@ -66,7 +66,7 @@ const BETTING_BRAND =
   /\b(draftkings|fanduel|betmgm|bet365|william ?hill|pokerstars|bovada|caesars|pointsbet|betano|betway|1xbet|melbet|pin-?up|betfair|livescore|flashscore|sofascore)\b/i;
 // 体育媒体 / 联赛组织 —— 不是"新游戏作品"（实测漏网：cpbl[6,17,18]）
 const SPORTS_MEDIA =
-  /\b(espn|ncaa|cpbl|npb|kbo|premier league|la ?liga|serie a|bundesliga|eredivisie|mls|uefa|fifa ranking|europa conference league|championship table|star sports|nbc sports|sky sports|tennis scores|lol worlds|worlds 20\d\d|\w+ fc)\b/i;
+  /\b(espn|ncaa|cpbl|npb|kbo|premier league|la ?liga|serie a|bundesliga|eredivisie|mls|uefa|fifa ranking|europa conference league|championship table|star sports|nbc sports|sky sports|tennis scores|lol worlds|worlds 20\d\d|\w+ fc|(?:india|pakistan|bangladesh|australia|england|new zealand|sri lanka|south africa)\s+a)\b/i;
 // 技术组件 / 评测媒体 —— 不是作品本体（实测漏网：denuvo[6]、gamestar[6]）
 // tcg/trading card 是实体集换卡（"pokemon cards" 类的热搜是买卡不是玩游戏）
 const NOT_A_WORK = /\b(denuvo|gamestar|ign|gamespot|polygon|kotaku|eurogamer|game informer|newsround|teesside live|warhammer community|secret lair|mtg booster|unreal engine|unity engine|dlss|fsr|ray ?tracing|tcg|trading card|cyberattack)\b/i;
@@ -85,7 +85,7 @@ const MEDIA_OUTLET =
 // （用 \\w+ + news 的形态匹配；不动 `News Tower` 这类词首 News 的真游戏名）
 const NEWS_PHRASE = /\b\w+ news\b/i;
 const ATTACHED_CONTENT =
-  /\b(hints?|answers?|patch ?notes|update ?notes|promo ?codes?|promotion|discount|coupon|walkthrough|countdown|release ?time|tier ?lists?)\b/i;
+  /\b(hints?|answers?|patch ?notes|update ?notes|promo ?codes?|promotion|discount|coupon|deals?|black ?friday|cyber ?monday|walkthrough|countdown|release ?time|tier ?lists?)\b/i;
 
 const GAMBLING_I18N =
   /(xổ số|kết quả xổ|xs\s*(mb|mn|mt)|ngày \d{1,2} tháng|หวย|ロト|当選番号|toto|loto|sorteio|lotofácil|lotomania|quina|primitiva|sorteo|loter[ií]a|mega ?sena|loteria|caixa|timemania|melate|quiniela|bol[ãa]o|大樂透|威力彩|今彩|六合彩|双色球|大乐透|福利彩票|ロト7|로또|복권|福彩|體彩|당첨|\b539\b)/i;
@@ -449,7 +449,7 @@ const GENERIC_GAME_WORD = new Set([
   "super", "ultra", "mega", "mini", "tiny", "big", "little", "good", "bad",
 ]);
 
-const NON_GAME_REL_NOISE = /\b(society|literary|pie|recipe|recipes|soup|salad|mashed|baked|boiled|fried|calories|nutrition|novel|book|author|netflix|imdb|rotten tomatoes|movie|movies|film|trailer\s+19\d\d|trailer\s+20[01]\d|sewing\s+machine|near\s+me|lyrics|meaning|definition|dictionary|translate|synonym|weather|stock\s+price|restaurant|hotel|flights?\s+from|flights?\s+to|how\s+long\s+is\s+a\s+flight|hulu|amazon\s+prime|sacha\s+baron|cast\s+of|actor|actress)\b/i;
+const NON_GAME_REL_NOISE = /\b(society|literary|pie|recipe|recipes|soup|salad|mashed|baked|boiled|fried|calories|nutrition|novel|book|author|netflix|imdb|rotten tomatoes|movie|movies|film|trailer\s+19\d\d|trailer\s+20[01]\d|sewing\s+machine|near\s+me|lyrics|meaning|definition|dictionary|translate|synonym|weather|stock\s+price|restaurant|hotel|flights?\s+from|flights?\s+to|how\s+long\s+is\s+a\s+flight|hulu|amazon\s+prime|sacha\s+baron|cast\s+of|actor|actress|kim\s+jong|trump|biden|president|daughter|olympics?|olympic|freestyle\s+skiing|ski\s+resort|headband|headbands|sweater|sweaters|hats?|tree\s+lights|christmas\s+tree|christmas\s+lights|outdoor\s+lights|decorations?|decor|warriors\s+in\s+this\s+world|you\s+will\s+have|place\s+in\s+this\s+world|how\s+many\s+people\s+are|as\s+he\s+is\s+so\s+are\s+we|on\s+this\s+day\s+in\s+history|bible|scripture|necklace|earrings|shirt|hoodie|walmart|target|amazon|temu|shein)\b/i;
 
 /** 把游戏名切成实词（长度 ≥3，去停用词；CJK 按空格切也一样work） */
 export function tokensOf(name) {

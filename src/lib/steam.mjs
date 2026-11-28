@@ -105,6 +105,7 @@ export async function fetchSteamStats(appid, { gapMs = 0 } = {}) {
       out.comingSoon = !!(d.release_date && d.release_date.coming_soon);
       out.developer = (d.developers || [])[0] || null;
       out.genres = (d.genres || []).map((g) => g.description);
+      out.shortDesc = String(d.short_description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 260) || null;
       out.price = d.is_free ? "免费" : ((d.price_overview && d.price_overview.final_formatted) || null);
     }
   } catch (e) {

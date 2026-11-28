@@ -126,10 +126,22 @@ SPACE_NOISE = {"demo", "webgpu", "studio", "space", "spaces", "playground", "gra
 
 
 def _trending(what: str) -> list[dict]:
-    req = urllib.request.Request(f"https://huggingface.co/api/{what}?sort=trendingScore&direction=-1&limit={HF_FETCH}",
-                                 headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=40) as res:
-        return json.load(res)
+    endpoints = [
+        f"https://huggingface.co/api/{what}?sort=trendingScore&direction=-1&limit={HF_FETCH}",
+        f"https://hf-mirror.com/api/{what}?sort=trendingScore&direction=-1&limit={HF_FETCH}",
+    ]
+    last_exc: Exception | None = None
+    for url in endpoints:
+        for attempt in range(2):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=18) as res:
+                    return json.load(res)
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+    if last_exc:
+        raise last_exc
+    return []
 
 
 def _entered(items: list[dict], before: list[str], what: str) -> list[dict]:

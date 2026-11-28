@@ -36,6 +36,9 @@
  *      查不到就返回 null（不猜、不罚）。
  */
 import { dataPath, readJson, writeJson, iso, log, sleep } from "./util.mjs";
+import { evaluateSustainedDemand } from "./interest.mjs";
+import { AAA_FRANCHISES } from "./detect.mjs";
+import { MATCH3_NO_GUIDE_RE } from "./guide-depth.mjs";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 const DDG = "https://html.duckduckgo.com/html/?q=";
@@ -244,6 +247,40 @@ async function braveHosts(query, c) {
  * 所以它只适合"每轮少量 + 长间隔"，成功率高度依赖当时的 IP 与配额；
  * 失败会被记成 failures 并保持「未测」（**绝不写负缓存**）。
  */
+async function bingHosts(query, c) {
+  const r = await fetch("https://www.bing.com/search?setlang=en-US&cc=US&count=15&q=" + encodeURIComponent(query), {
+    headers: {
+      "user-agent": UA,
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "accept-language": "en-US,en;q=0.9",
+    },
+    signal: AbortSignal.timeout((c && c.timeoutMs) || 18000),
+  });
+  if (!r.ok) throw new Error("Bing HTTP " + r.status);
+  const html = await r.text();
+  const hosts = [];
+  // 1) 提取 Bing cite / a[href^="http"] 结果（含 u=a1aHR0c... 编码跳转与直连 href）
+  for (const m of html.matchAll(/<li[^>]+class="[^"]*\bb_algo\b[^"]*"[\s\S]*?<a[^>]+href="([^"]+)"/gi)) {
+    let raw = m[1].replace(/&amp;/g, "&");
+    try {
+      if (/bing\.com\/ck\/a/i.test(raw)) {
+        const uParam = new URL(raw).searchParams.get("u") || "";
+        if (uParam.startsWith("a1")) {
+          const b64 = uParam.slice(2).replace(/-/g, "+").replace(/_/g, "/");
+          raw = Buffer.from(b64, "base64").toString("utf8");
+        }
+      }
+      const u = new URL(raw);
+      const h = u.hostname.toLowerCase();
+      if (/^https?:$/i.test(u.protocol) && !/(^|\.)(bing\.com|microsoft\.com|msn\.com|live\.com)$/.test(h)) {
+        hosts.push(u.href);
+      }
+    } catch { /* ignore */ }
+  }
+  if (!hosts.length) throw new Error("Bing 结果页未解析出有效外链");
+  return hosts;
+}
+
 async function yahooHosts(query, c) {
   const r = await fetch("https://search.yahoo.com/search?p=" + encodeURIComponent(query), {
     headers: { "user-agent": UA, "accept-language": "en-US,en;q=0.9" },
@@ -252,7 +289,7 @@ async function yahooHosts(query, c) {
   if (!r.ok) throw new Error("Yahoo HTTP " + r.status);
   const html = await r.text();
   const hosts = [];
-  for (const m of html.matchAll(/RU=(https?%3A%2F%2F[^/]+)\/RK=/gi)) {
+  for (const m of html.matchAll(/RU=(https?%3A%2F%2F[^/"'&]+[^/]*)\/RK=/gi)) {
     try {
       const u = decodeURIComponent(m[1]);
       const h = new URL(u).hostname.toLowerCase();
@@ -265,11 +302,16 @@ async function yahooHosts(query, c) {
   return hosts;
 }
 
-async function ddgHosts(query, c) {
+export async function fetchSerpTopUrls(query, c = {}) {
+  return ddgHosts(query, c);
+}
+
+async function ddgHosts(query, c = {}) {
+  let ddgErr = null;
   try {
     const r = await fetch(DDG + encodeURIComponent(query), {
       headers: { "user-agent": UA, "accept-language": "en-US,en;q=0.9" },
-      signal: AbortSignal.timeout(c.timeoutMs || 20000),
+      signal: AbortSignal.timeout(c.timeoutMs || 16000),
     });
     if (!r.ok) throw new Error("HTTP " + r.status + (r.status === 202 ? "（被限流/反爬页）" : ""));
     const html = await r.text();
@@ -283,8 +325,13 @@ async function ddgHosts(query, c) {
     }
     if (!hosts.length) throw new Error("结果页里没解析出链接（结构可能变了）");
     return hosts;
-  } catch (ddgErr) {
-    // DDG 触发 202 反爬挑战或超时时，自动无缝回退 Yahoo (Bing 索引)
+  } catch (e) {
+    ddgErr = e;
+  }
+  // DDG 触发 202 挑战或连接重置时，依次无缝回退 Bing 与 Yahoo
+  try {
+    return await bingHosts(query, c);
+  } catch {
     try {
       return await yahooHosts(query, c);
     } catch {
@@ -592,21 +639,20 @@ export async function enrichSerpComp(items, cfg) {
    * 🆕 上面两类都要**再过一道需求门槛**（`overDemand`）—— 低需求的长尾不值得占稀缺的请求配额。
    *    `onlyUnknownAge: false` 可退回"全部测"，仅调试用。
    */
+  const CLASSIC_OLD_GAME_RE = /\b(subnautica|nier\s*:?\s*automata|graveyard keeper|red dead redemption|beat saber|iracing|codenames|stardew valley|terraria|hollow knight|celeste|hades|dead cells|cuphead|undertale|witcher 3|skyrim|fallout 4|dark souls|sekiro|bloodborne|elden ring|cyberpunk 2077|baldur'?s gate 3)\b/i;
+
   const needSerp = (g) => {
+    const nm = String(g.name || "").trim();
+    if (!nm || AAA_FRANCHISES.test(nm) || CLASSIC_OLD_GAME_RE.test(nm)) return false;
+    // 🆕 纯消消乐 / 无攻略需求的手游直接跳过 SERP，把稀缺配额留给 itch / Steam / Roblox 三大主渠道
+    if (MATCH3_NO_GUIDE_RE.test(nm) && (g.src === "appstore" || g.src === "googleplay" || !(g.words || []).length)) return false;
     const a = ageDaysOf(g);
-    if (a != null && a > (c.maxAgeDays == null ? 180 : c.maxAgeDays)) {
-      // 🆕 2026-09-25：老条目不再一律跳过 —— 只要"看起来可做"（有内容面 + 过需求门槛）就测。
-      //    为什么改：老条目的竞争分只能靠**年龄猜**（≤1 年 40 · ≤2 年 25 · ≤4 年 15 · >4 年 5），
-      //    而这条猜测**永远不会被推翻** —— 线上实测 54 条老条目因此长期挂着猜来的竞争分，
-      //    其中 8 条靠它进了可做档附近（反例：`mall game` 66 分排推荐第二，comp 是"上线 528 天 → 25"的猜值）。
-      //    只放"有内容面 + 过需求门槛"的那批（54 条 ≈ 5 轮铺完），不是把所有老条目塞进队列。
-      if (c.onlyUnknownAge === false) return true;                       // 调试：老条目也全测
-      return (g.words || []).length >= (c.minWords == null ? 3 : c.minWords) && overDemand(g);
+    const maxAge = Math.min(120, c.maxAgeDays == null ? 120 : c.maxAgeDays);
+    // 🛑 严禁已上线超过 maxAge 天（如 2010~2024 年的老游戏）无视年龄霸占每轮稀缺 SERP 配额！
+    if (a != null && a > maxAge) {
+      return c.onlyUnknownAge === false;
     }
-    // 🆕 极新（≤ `minAgeDays`，默认 7 天）：**需求数据天然还没起来**（刚上线，在线/评价都是个位数），
-    //    按普通门槛它们会被判"没需求"而永远不测 —— 但**这正是先手价值最高的一段**
-    //    （实测样本：After the Silence / Garfield / Coin Rush 全是上线 2~7 天、需求未起量的新游）。
-    //    → 对它们放宽为"只要有内容面（≥ minWords 个可做词）就测"，不因为"还没量"把先手机会漏掉。
+    if (evaluateSustainedDemand(g.cmp).ok) return true;
     if (a != null && a <= (c.minAgeDays == null ? 7 : c.minAgeDays)) {
       return (g.words || []).length >= (c.minWords == null ? 3 : c.minWords) || overDemand(g);
     }
@@ -649,13 +695,20 @@ export async function enrichSerpComp(items, cfg) {
     if (g.first && (now - new Date(g.first).getTime()) / 86400000 <= 14) return true;
     return false;
   };
+  const isCoreChannel = (g) => (g.src === "roblox" || g.src === "steam" || g.src === "itch") ? 1 : 0;
+  const hasSust = (g) => evaluateSustainedDemand(g.cmp).ok ? 1 : 0;
   todo.sort((a, b) =>
     (saturated(a) ? 1 : 0) - (saturated(b) ? 1 : 0) ||
+    (isCoreChannel(b) - isCoreChannel(a)) ||
     (isFreshCandidate(b) ? 1 : 0) - (isFreshCandidate(a) ? 1 : 0) ||
+    (hasSust(b) - hasSust(a)) ||
     demandOf(b) - demandOf(a)
   );
 
-  for (const g of todo.slice(0, c.maxPerRun || 12)) {
+  const runCap = cfg._serpMaxPerRun != null
+    ? Number(cfg._serpMaxPerRun)
+    : (todo.some((x) => hasSust(x)) ? Math.max(20, c.maxPerRun || 12) : (c.maxPerRun || 12));
+  for (const g of todo.slice(0, runCap)) {
     out.tested++;
     try {
       const rec = await checkOneSerp(g.name, cfg);
@@ -670,7 +723,7 @@ export async function enrichSerpComp(items, cfg) {
       out.failed++;
       log("warn", `    SERP ${g.name} 失败（保持「未测」，不写缓存）：${e.message}`);
     }
-    await sleep(c.gapMs || 3000);
+    await sleep(cfg._serpMaxPerRun && cfg._serpMaxPerRun >= 30 ? 2200 : (c.gapMs || 3000));
   }
 
   // 清掉长期用不到的条目（列表 30 天滚动，缓存留 60 天足够）

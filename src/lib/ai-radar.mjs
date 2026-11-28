@@ -12,7 +12,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { ROOT, dataPath, readJson, writeJson, iso, log, pMap, sleep } from "./util.mjs";
 import { checkDomainSignals } from "./serp.mjs";
-import { createSession } from "./trends.mjs";
+import { createSession, isTrendsRateLimited } from "./trends.mjs";
 import { fetchCompareGroup, buildCompareQuery, analyzeCompareCurve, evaluateSustainedDemand } from "./interest.mjs";
 import { fetchToolSitemaps } from "./tool-sitemaps.mjs";
 
@@ -24,7 +24,7 @@ const FREE_SKIP = [
 const GAME_RE = /\b(game|games|gaming|zelda|totk|botw|nintendo|steam|roblox|minecraft|simulator|rpg|emulator|recomp|recompilation|play your own|vulkan renderer|playdate|godot|unity|unreal)\b/i;
 const AI_RE = /\b(ai|llm|llms|gpt|claude|gemini|deepseek|qwen|kimi|llama|mistral|openrouter|huggingface|civitai|model|models|inference|tensor|fp16|bf16|agent|agentic|prompt|diffusion|lora|checkpoint|tts|stt|ocr|embedding|rag|vlm|multimodal|token|neural|transformer|openai|anthropic)\b|智能体|大模型|模型|生图|试穿/i;
 const MEDIA_RE = /\b(video|audio|voice|speech|music|song|caption|captions|subtitle|transcribe|photo|image|images|picture|pose|gallery|avatar|canvas|slide|slides|camera|render|3d|shader)\b|视频|音频|语音|图片|画廊|图集|字幕/i;
-const NON_WEB_RE = /\b(0day|zero[- ]day|lockscreen|bypass|jailbreak|mobilegestalt|bootloader|firmware|router|modem|decompilation|recompilation|recomp\b|pc port|emulator|switch 2 emulator|bios|kernel|driver|rootkit|android[- ]ad[- ]cleaner|windows narrator|ios \d+\.x|mac ?os running in your terminal|wireless device battery|battery monitor|desk panel|phonebox|turn an old android phone|cornhole news|kids news|fact-checked news|wise care|crack|keygen|pro win|pc release)\b|光猫|凭据提取|国产安卓手机系统/i;
+const NON_WEB_RE = /\b(0day|zero[- ]day|lockscreen|bypass|jailbreak|mobilegestalt|bootloader|firmware|router|modem|decompilation|recompilation|recomp\b|pc port|emulator|switch 2 emulator|xbox series|compatibility layer|victory[- ]nvidia|victory[- ]fork|\bxcl\b|portwatch|xnulinux|kernel module|bare-metal bootable|location simulator|windows explorer|titlebar|blur[- ]mica|acrylic|rainmeter|debloat|android[- ]tv|google[- ]tv|clean[- ]?your[- ]?tv|free[- ]my[- ]tv|aerial[- ]tv|f[- ]?ck[- _]data[- _]brokers|windows modern media player|video downloader gui|gitdesk|mouse[- ]keyboard[- ]sharing|\bkvm\b|client for windows|for windows 10|for windows 11|bios|kernel|driver|rootkit|android[- ]ad[- ]cleaner|windows narrator|ios \d+\.x|mac ?os running in your terminal|wireless device battery|battery monitor|desk panel|phonebox|turn an old android phone|cornhole news|kids news|fact-checked news|wise care|crack|keygen|pro win|pc release)\b|(?:\bwindows\b.*\bgui\b)|(?:[- ]windows$)|(?:^windows[- ])|光猫|凭据提取|国产安卓手机系统|国产电视|海外移居手册/i;
 const MONTHS_MAP = {
   january: "01", february: "02", march: "03", april: "04", may: "05", june: "06",
   july: "07", august: "08", september: "09", october: "10", november: "11", december: "12",
@@ -71,11 +71,12 @@ function isNoiseLead(lead, descText = "") {
   // 3. GitHub 爆发仓库但完全没有简介的空壳玩梗仓库（如 unclebob/ub-mode: ""）
   const ex0 = String((lead.examples || [])[0] || "").trim();
   if (lead.repo && ex0 === `${lead.repo}:`) return true;
-  // 4. 老牌手机修图/壁纸 App 混入 App Store 榜单
-  if (/\b(inshot|wallpics|live wallpapers)\b/i.test(term)) return true;
+  // 4. 老牌手机修图/动画/壁纸 App 混入 App Store 榜单，或无真实上架日的纯 App Store 榜单常客
+  if (/\b(inshot|wallpics|live wallpapers|flipaclip|loomy|capcut|canva|picsart|remini|faceapp|meitu|bazaart)\b/i.test(term)) return true;
+  if (Array.isArray(lead.sources) && lead.sources.length === 1 && lead.sources[0] === "App Store" && !lead.publishedAt && !lead.published_at) return true;
   // 5. 非 Web 极客本地脚本 / 越狱 / 光猫 / 模拟器 / 地方新闻（无法做成 Web 网站）
   const full = `${term} ${descText || ""} ${(lead.examples || []).join(" ")}`;
-  if (NON_WEB_RE.test(full)) return true;
+  if (NON_WEB_RE.test(term) || NON_WEB_RE.test(full)) return true;
   return false;
 }
 
@@ -455,7 +456,7 @@ export async function enrichAiRadarDoc(rawDoc, cfg, { nowIso = iso(), prevDoc = 
     }
   }
   let sharedSession = null;
-  if (todoCmp.length > 0 && baseline) {
+  if (todoCmp.length > 0 && baseline && !isTrendsRateLimited()) {
     try {
       sharedSession = await createSession(geo);
       if (sharedSession) {
@@ -551,7 +552,7 @@ export async function enrichAiRadarDoc(rawDoc, cfg, { nowIso = iso(), prevDoc = 
       todoSmall.push(lead);
     }
   }
-  if (todoSmall.length > 0 && smallBase) {
+  if (todoSmall.length > 0 && smallBase && !isTrendsRateLimited()) {
     try {
       const sess = sharedSession || await createSession(geo);
       if (sess) {

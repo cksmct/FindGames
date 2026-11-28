@@ -4,6 +4,22 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
+// 自动加载根目录 .env（零外部依赖），方便计划任务后台静默读取 JUDGE_API_KEY / DEEPSEEK_API_KEY / GEMINI_API_KEY / AISA_API_KEY
+try {
+  const envPath = path.join(ROOT, ".env");
+  if (fs.existsSync(envPath)) {
+    for (const rawLine of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq <= 0) continue;
+      const k = line.slice(0, eq).trim();
+      const v = line.slice(eq + 1).trim().replace(/^['"]|['"]$/g, "");
+      if (k && v && !process.env[k]) process.env[k] = v;
+    }
+  }
+} catch { /* ignore */ }
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 读取配置(config.json)，可被命令行覆盖 */

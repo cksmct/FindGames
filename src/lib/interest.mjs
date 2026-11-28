@@ -7,7 +7,7 @@
  *      GET /trends/api/widgetdata/relatedsearches?token=… → 上升 / 热门相关查询（就是可做页面的攻略词）
  */
 import { log, retry, iso, sleep } from "./util.mjs";
-import { UA } from "./trends.mjs";
+import { UA, isTrendsRateLimited, recordTrends429, recordTrendsOk } from "./trends.mjs";
 
 const BASE = "https://trends.google.com/trends/api";
 
@@ -51,33 +51,50 @@ export async function explore(session, terms, geo, timeframe = "now 7-d") {
   const url = `${BASE}/explore?hl=${session.hl || "en-US"}&tz=${session.tz || "-480"}&req=${encodeURIComponent(
     JSON.stringify(req)
   )}`;
+  if (isTrendsRateLimited()) {
+    throw new Error("429 限流（全局熔断保护中）");
+  }
+  if (session && session.noCookie) {
+    throw new Error("429 限流（缺少 NID cookie，拒绝裸奔请求）");
+  }
   const text = await retry(
     async () => {
-      const r = await fetch(url, { headers: headers(session, refererOf(uniq[0], geo)) });
-      if (r.status === 429) throw new Error("429 限流");
+      if (isTrendsRateLimited()) throw new Error("429 限流（全局熔断保护中）");
+      const r = await fetch(url, { headers: headers(session, refererOf(uniq[0], geo)), signal: AbortSignal.timeout(18000) });
+      if (r.status === 429) {
+        recordTrends429(3);
+        throw new Error("429 限流");
+      }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      recordTrendsOk();
       return r.text();
     },
-    // 429 是"窗口级"限流，长退避重试只是在浪费配额 —— 队列会在下一轮补上，所以只轻试 2 次
-    { retries: 2, base: 3000, label: `explore/${uniq[0]}` }
+    { retries: 1, base: 2500, label: `explore/${uniq[0]}` }
   );
   return stripPrefix(text).widgets || [];
 }
 
 /** 取某个 widget 的数据（曲线或相关查询共用） */
 async function fetchWidget(session, widget, path, keyword, geo, label) {
+  if (isTrendsRateLimited()) {
+    throw new Error("429 限流（全局熔断保护中）");
+  }
   const url = `${BASE}/widgetdata/${path}?hl=${session.hl || "en-US"}&tz=${
     session.tz || "-480"
   }&req=${encodeURIComponent(JSON.stringify(widget.request))}&token=${widget.token}`;
   const text = await retry(
     async () => {
-      const r = await fetch(url, { headers: headers(session, refererOf(keyword, geo)) });
-      if (r.status === 429) throw new Error("429 限流");
+      if (isTrendsRateLimited()) throw new Error("429 限流（全局熔断保护中）");
+      const r = await fetch(url, { headers: headers(session, refererOf(keyword, geo)), signal: AbortSignal.timeout(18000) });
+      if (r.status === 429) {
+        recordTrends429(3);
+        throw new Error("429 限流");
+      }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      recordTrendsOk();
       return r.text();
     },
-    // 曲线/相关查询接口限流明显更严；同样别用长退避硬刚（见上）
-    { retries: 2, base: 3000, label: `${label}/${keyword}` }
+    { retries: 1, base: 2500, label: `${label}/${keyword}` }
   );
   return stripPrefix(text);
 }
@@ -205,13 +222,43 @@ export function hasStrongGameToken(name) {
   return false;
 }
 
-export function buildCompareQuery(name, kind = "game") {
+const GENERIC_COLLISION_NAME_RE = /^(in this world|of the world|2 player games?|two player games?|multiplayer games?|free games?|new games?|online games?|browser games?|resonance|acceptance|revenge|breach|incremental|victory|skiing|gnomes!?|hour\s*\d+|house\s*\d+|room\s*\d+|floor\s*\d+|day\s*\d+|level\s*\d+|light up christmas!?|merry christmas!?|halloween!?|last light|the long way|the king|my farm|fast anything|rust anything|mandy|reloc|xcl|run)$/i;
+
+const GAME_WORD_ANCHOR_RE = /\b(codes?|wiki|guide|tier\s*list|roblox|steam|gameplay|script|trello|discord|obby|badges?|walkthrough|playtest)\b/i;
+
+export function isGenericCollisionName(name) {
+  const s = String(name || "").replace(/[^\w\s!?'-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!s) return false;
+  if (GENERIC_COLLISION_NAME_RE.test(s)) return true;
+  const words = s.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 1 && words[0].length <= 10 && !/\d/.test(words[0]) && !hasStrongGameToken(s)) {
+    // 单个常见全小写/普通词（无数字、无专有游戏词根）极易发生跨领域词义碰撞
+    if (/^(skiing|skating|surfing|fishing|hunting|cooking|baking|driving|parking|flying|running|jumping|climbing|boxing|wrestling|golf|tennis|soccer|football|baseball|basketball|bowling|archery|chess|checkers|poker|bingo|tag|hide|seek|escape|survive|growth|decay|echo|pulse|shift|drift|spark|bloom|shade|grace|faith|truth|peace|chaos|order|power|glory|honor|pride|wrath|greed|sloth|envy|lust|trust|doubt|grief|mercy|focus|logic|habit|orbit|prism|realm|vault|haven|oasis|abyss|nexus|apex|zenith|nadir|mirage|cipher|enigma|paradox|zen)$/i.test(words[0])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function buildCompareQuery(name, kind = "game", item = null) {
   const raw = String(name || "").replace(/[+\[\]"]+/g, " ").replace(/\s+/g, " ").trim();
   if (!raw) return "";
   if (kind === "game") {
-    if (hasStrongGameToken(raw)) return raw;
-    if (/\bgame\b/i.test(raw)) return raw;
-    return raw + " game";
+    const src = String((item && (item.src || item.primarySource)) || "").toLowerCase();
+    const words = raw.split(/\s+/).filter(Boolean);
+    if (/\.io$/i.test(raw)) return raw;
+    if (hasStrongGameToken(raw) || /\b(game|roblox|steam|itch|poki)\b/i.test(raw)) return raw;
+    if (isGenericCollisionName(raw)) {
+      return src === "roblox" ? `${raw} roblox` : `${raw} video game`;
+    }
+    // 仅对单词标题或极短2词泛称追加消歧后缀；独特多词游戏名直接裸搜，避免拼 " game" 砍掉 80%+ 真实搜索量
+    if (words.length === 1) {
+      return src === "roblox" ? `${raw} roblox` : `${raw} game`;
+    }
+    if (src === "roblox" && words.length === 2 && raw.length <= 10) {
+      return `${raw} roblox`;
+    }
+    return raw;
   }
   if (kind === "ai") {
     if (/\b(ai|gpt|llm|mcp|agent|cli|sdk|chat|bot|model|diffusion|voice|ocr|tts|rag)\b/i.test(raw)) return raw;
@@ -242,24 +289,40 @@ export function analyzeCompareCurve(cmp, item = null) {
   const nzRatio = nz / s.length;
   const name = String(cmp.name || (item && (item.name || item.term)) || "");
   const queryUsed = String(cmp.queryUsed || cmp.query || "");
-  const alreadyDisambiguated = /\b(game|ai|roblox|steam)\b/i.test(queryUsed) && queryUsed.toLowerCase() !== name.toLowerCase();
+  const alreadyDisambiguated = /\b(game|ai|roblox|steam|video game)\b/i.test(queryUsed) && queryUsed.toLowerCase() !== name.toLowerCase();
   const strongToken = hasStrongGameToken(name);
   const isSingleShortWord = !/\s/.test(name.replace(/[^a-zA-Z0-9\s]/g, '').trim());
+  const genericCollisionTitle = isGenericCollisionName(name);
   const members = Math.max(
     (item && item.community && item.community.discordMembers) || 0,
     (item && item.community && item.community.groupMembers) || 0
   );
   const playing = (item && item.stats && item.stats.playing) || (item && item.players) || 0;
   const visits = (item && item.stats && item.stats.visits) || 0;
-  const hasHugeLiveTraffic = playing >= 2000 || visits >= 5e7 || members >= 50000;
+  const hasHugeLiveTraffic = playing >= 2500 || visits >= 5e7 || members >= 50000;
 
+  // 1. 强泛词/日常短语碰撞拦截（如 Skiing / HOUR 12 / Of The World / 2 Player Games / acceptance / revenge）
+  if (genericCollisionTitle && !hasHugeLiveTraffic) {
+    const strictDisamb = /\b(roblox|video game)\b/i.test(queryUsed) && !/\broblox\b/i.test(name);
+    if (!strictDisamb || nzRatio >= 0.65) {
+      return { status: "generic_collision", collision: "generic", reason: "泛词/日常短语撞名（非游戏专有搜索热度）" };
+    }
+  }
+  // 2. 若条目自带相关词 words，但无一条含游戏锚点词（例如全是 kim jong un skiing / 圣诞发箍实物词），判定语义跑偏碰撞
+  const itemWords = item && Array.isArray(item.words) ? item.words : [];
+  if (itemWords.length >= 2 && !strongToken && !hasHugeLiveTraffic) {
+    const gameAnchored = itemWords.filter((w) => GAME_WORD_ANCHOR_RE.test(String(w || "")));
+    if (gameAnchored.length === 0) {
+      return { status: "generic_collision", collision: "generic", reason: "相关搜索词无游戏意图（同名跨领域词义污染）" };
+    }
+  }
   if (/[+\[\]]/.test(name) && !alreadyDisambiguated && nzRatio >= 0.4) {
     return { status: "generic_collision", collision: "generic", reason: "标题含特殊符号(+/[])触发宽泛匹配" };
   }
   if (minMax >= 0.12 && nzRatio >= 0.80 && (!strongToken || isSingleShortWord) && !hasHugeLiveTraffic) {
     return { status: "generic_collision", collision: "generic", reason: "7天无零值高底噪(日常大词撞名)" };
   }
-  if (nzRatio >= 0.50 && (avgMax >= 0.24 || (cmp.ratioPeak || 0) >= 0.5) && !strongToken && (!alreadyDisambiguated || (isSingleShortWord && nzRatio >= 0.80 && (cmp.ratioPeak || 0) >= 1.0)) && !hasHugeLiveTraffic) {
+  if (nzRatio >= 0.50 && (avgMax >= 0.24 || (cmp.ratioPeak || 0) >= 0.5) && !strongToken && (!alreadyDisambiguated || (isSingleShortWord && nzRatio >= 0.70) || genericCollisionTitle) && !hasHugeLiveTraffic) {
     return { status: "generic_collision", collision: "generic", reason: "全周持续高频但无专有游戏词根(日常词组撞名)" };
   }
   if (nz <= 2 && s.length >= 20) {
@@ -274,9 +337,16 @@ export function analyzeCompareCurve(cmp, item = null) {
  * @param {{minRatioAvg?:number, minNonZeroRatio?:number, minNonZeroPoints?:number}} [opts]
  */
 export function evaluateSustainedDemand(cmp, opts = {}) {
-  const { minRatioAvg = 0.08, minNonZeroRatio = 0.20, minNonZeroPoints = 6 } = opts;
+  const {
+    minRatioAvg = 0.08,
+    minRatioPeak = 0.08,
+    minPeakAvg = 0.02,
+    minNonZeroRatio = 0.20,
+    minNonZeroPoints = 6,
+    minPeakPoints = 3,
+  } = opts;
   if (!cmp || !Array.isArray(cmp.series) || !cmp.series.length) {
-    return { ok: false, ratioAvg: null, nonZeroPoints: 0, totalPoints: 0, nonZeroRatio: 0, isSpikeNoise: false };
+    return { ok: false, ratioAvg: null, ratioPeak: null, nonZeroPoints: 0, totalPoints: 0, nonZeroRatio: 0, isSpikeNoise: false };
   }
   const s = cmp.series;
   const b = Array.isArray(cmp.baseSeries) ? cmp.baseSeries : [];
@@ -288,16 +358,24 @@ export function evaluateSustainedDemand(cmp, opts = {}) {
   const ratioAvg = cmp.ratioAvg != null && Number.isFinite(Number(cmp.ratioAvg))
     ? Number(cmp.ratioAvg)
     : (avgBase > 0 ? Number((avgTerm / avgBase).toFixed(3)) : null);
+  const ratioPeak = cmp.ratioPeak != null && Number.isFinite(Number(cmp.ratioPeak))
+    ? Number(cmp.ratioPeak)
+    : null;
   const hasCollision = Boolean(cmp.collision);
-  const ok = !hasCollision
-    && ratioAvg != null
+  const avgOk = ratioAvg != null
     && ratioAvg >= minRatioAvg
     && nonZeroRatio >= minNonZeroRatio
     && nonZeroPoints >= Math.min(minNonZeroPoints, Math.ceil(totalPoints * minNonZeroRatio));
+  const peakOk = ratioPeak != null
+    && ratioPeak >= minRatioPeak
+    && nonZeroPoints >= minPeakPoints
+    && ((ratioAvg != null && ratioAvg >= minPeakAvg) || nonZeroRatio >= 0.15);
+  const ok = !hasCollision && (avgOk || peakOk);
   const isSpikeNoise = !ok && !hasCollision && Number(cmp.ratioPeak || 0) >= 0.1;
   return {
     ok,
     ratioAvg,
+    ratioPeak,
     nonZeroPoints,
     totalPoints,
     nonZeroRatio: Number(nonZeroRatio.toFixed(3)),
@@ -514,7 +592,7 @@ export async function enrichCompare(items, session, cfg) {
   const size = Math.max(1, Math.min(4, c.batch || 4));                // 4 个候选 + 基准 = 5（Trends 上限）
   for (let i = 0; i < picked.length; i += size) {
     const group = picked.slice(i, i + size);
-    const queries = group.map((x) => buildCompareQuery(x.name, "game"));
+    const queries = group.map((x) => buildCompareQuery(x.name, "game", x));
     const geo = group[0].chart_geo || geoDefault;
     out.batches++;
     try {

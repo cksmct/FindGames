@@ -97,8 +97,8 @@
     "zeroRiseMinVol": 1000,
     "zeroRiseMaxSeenDays": 7,
     "zeroRiseMaxAgeDays": 90,
-    "maxCurvesPerRun": 120,
-    "minCurvesPerRun": 24,
+    "maxCurvesPerRun": 28,
+    "minCurvesPerRun": 12,
     "sources": {
       "roblox": true,
       "steam": true,
@@ -143,9 +143,9 @@
       "toppaidapplications",
       "topgrossingapplications"
     ],
-    "appStoreMaxPerRun": 12,
+    "appStoreMaxPerRun": 4,
     "appStoreCacheHours": 72,
-    "appStoreTopN": 20,
+    "appStoreTopN": 15,
     "appStoreNewGeos": [
       "US",
       "GB",
@@ -159,31 +159,20 @@
       "US",
       "JP",
       "KR",
-      "TW",
-      "ID",
-      "BR",
-      "DE",
       "GB"
     ],
     "playCategories": [
       "GAME",
-      "GAME_ACTION",
-      "GAME_CASUAL",
-      "GAME_PUZZLE",
-      "GAME_STRATEGY",
       "GAME_ROLE_PLAYING",
+      "GAME_STRATEGY",
       "GAME_SIMULATION",
+      "GAME_ACTION",
       "GAME_ADVENTURE",
-      "GAME_WORD",
-      "GAME_BOARD",
-      "GAME_CARD",
-      "GAME_TRIVIA",
-      "GAME_MUSIC",
-      "GAME_EDUCATIONAL"
+      "GAME_CARD"
     ],
-    "playMaxPerRun": 4,
+    "playMaxPerRun": 2,
     "playCacheHours": 120,
-    "playTopN": 20,
+    "playTopN": 15,
     "playGapMs": 400,
     "webGames": {
       "itch": [
@@ -260,8 +249,8 @@
     "steamListCount": 60,
     "steamUpcomingCount": 40,
     "queue": {
-      "max": 5000,
-      "ttlDays": 21,
+      "max": 1200,
+      "ttlDays": 7,
       "fairShare": true
     },
     "timeframe": "now 7-d",
@@ -269,7 +258,7 @@
     "curveRefresh": {
       "enabled": true,
       "hours": 48,
-      "maxPerRun": 10,
+      "maxPerRun": 6,
       "gapMs": 2500,
       "rateLimitStop": 2,
       "coolStreak": 2
@@ -277,7 +266,7 @@
     "compareYardstick": {
       "enabled": true,
       "batch": 4,
-      "maxPerRun": 40,
+      "maxPerRun": 24,
       "ttlDays": 7,
       "gapMs": 2500,
       "rateLimitStop": 2
@@ -335,7 +324,7 @@
     "steamPopularCount": 100,
     "comingSoonCount": 40,
     "comingSoonDays": 180,
-    "includeTooLate": true,
+    "includeTooLate": false,
     "promoteMaxPerRun": 20,
     "serpCheck": {
       "enabled": true,

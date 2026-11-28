@@ -12,9 +12,10 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { dataPath, readJson, writeJson, iso, sleep, log, pMap } from "./util.mjs";
-import { createSession } from "./trends.mjs";
-import { fetchCompareGroup, buildCompareQuery, analyzeCompareCurve, evaluateSustainedDemand } from "./interest.mjs";
+import { createSession, isTrendsRateLimited } from "./trends.mjs";
+import { fetchCompareGroup, buildCompareQuery, analyzeCompareCurve, evaluateSustainedDemand, isGenericCollisionName } from "./interest.mjs";
 import { checkDomainSignals } from "./serp.mjs";
+import { discoverHotH5GameNames } from "./demand-discovery.mjs";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
@@ -327,7 +328,8 @@ function loadExistingH5FromGames(cfg) {
 export async function runMinigamesRadar(cfg, { force = false } = {}) {
   const outPath = dataPath(cfg, "minigames.json");
   const existing = readJson(outPath, null);
-  const refreshHours = Number(cfg?.minigames?.refreshHours ?? 6);
+  const rem = Number(existing?.stats?.backlog?.remaining ?? 1);
+  const refreshHours = Number(cfg?.minigames?.refreshHours ?? (rem > 0 ? 1 : 6));
   if (!force && existing && existing.updated) {
     const ageH = (Date.now() - Date.parse(existing.updated)) / 3600_000;
     if (Number.isFinite(ageH) && ageH < refreshHours) {
@@ -339,12 +341,14 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
   const nowIso = iso(new Date(nowMs));
   log("info", "🕹️ H5 在线小游戏专属雷达启动（GameDistribution + GameMonetize + 4大H5站群 + Poki/CrazyGames/itch）…");
 
-  const [gdRes, gmRes, smRes] = await Promise.all([
+  const [gdRes, gmRes, smRes, hotH5Names] = await Promise.all([
     fetchGameDistribution(60).catch((e) => { log("warn", `  GameDistribution 失败: ${e.message}`); return []; }),
     fetchGameMonetize(60).catch((e) => { log("warn", `  GameMonetize 失败: ${e.message}`); return []; }),
     fetchH5Sitemaps(cfg, nowMs, nowIso),
+    discoverHotH5GameNames().catch(() => []),
   ]);
   const legacyH5 = loadExistingH5FromGames(cfg);
+  const hotH5Set = new Set(hotH5Names.map((n) => normGameKey(n)).filter(Boolean));
 
   log("dim", `    抓取完成：GD ${gdRes.length} · GM ${gmRes.length} · H5站群 ${smRes.items.length} · Poki/CG/itch ${legacyH5.length}`);
 
@@ -411,15 +415,23 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
 
   const items = Array.from(byKey.values()).map((it) => {
     const cls = classifyBuildMode(it);
+    let hotSuggestMatch = false;
+    if (hotH5Set.size && it.key) {
+      for (const h of hotH5Set) {
+        if (it.key === h || (h.length >= 5 && it.key.includes(h))) { hotSuggestMatch = true; break; }
+      }
+    }
     return {
       ...it,
       ...cls,
+      hotSuggestMatch,
       resonanceCount: it.sourceLabels.length,
     };
   }).filter((it) => !it.isClassic);
 
-  // 优先级排序（供 Google Trends 验证队列优先测最有价值的新 H5 词）
+  // 优先级排序（优先测 Google 下拉命中 + 共振 + 合法 iframe/可独立复刻）
   const priority = items.slice().sort((a, b) => {
+    if ((b.hotSuggestMatch ? 1 : 0) !== (a.hotSuggestMatch ? 1 : 0)) return (b.hotSuggestMatch ? 1 : 0) - (a.hotSuggestMatch ? 1 : 0);
     if (b.resonanceCount !== a.resonanceCount) return b.resonanceCount - a.resonanceCount;
     const ma = a.buildMode === "both" ? 3 : a.buildMode === "iframe" || a.buildMode === "independent" ? 2 : 1;
     const mb = b.buildMode === "both" ? 3 : b.buildMode === "iframe" || b.buildMode === "independent" ? 2 : 1;
@@ -450,13 +462,13 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
       const col = analyzeCompareCurve(it.cmp, { name: it.name });
       it.cmp.collision = col.collision;
       it.cmp.collisionReason = col.reason || "";
-    } else if (todoCmp.length < 40 && (it.canIframe || it.canIndependent || todoCmp.length < 24)) {
+    } else if (todoCmp.length < 28 && (it.canIframe || it.canIndependent) && !isGenericCollisionName(it.name)) {
       todoCmp.push(it);
     }
   }
 
   let session = null;
-  if (todoCmp.length > 0 && baseline) {
+  if (todoCmp.length > 0 && baseline && !isTrendsRateLimited()) {
     try {
       session = await createSession(geo);
       if (session) {
@@ -512,10 +524,11 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
   }
   if (cmpDirty) writeJson(cmpCachePath, cmpCache, true);
 
-  // 2. 二级小基准复测（vs "basket random"）：专测可独立自研/可合法 iframe 但未达 GPTs 门槛的 H5 新游（每轮 24 条）
+  // 2. 二级小基准复测（vs "contexto"）：专测可独立自研/可合法 iframe 但未达 GPTs 门槛的 H5 新游（每轮 16 条）
+  // 🛑 旧版用 "basket random" 实测比 GPTs 还大 7.5 倍导致小基准 0/659 通过，现改为轻量稳定单游戏标杆 "contexto"
   const smallCachePath = dataPath(cfg, ".minigames-small-cmp.json");
   const smallCache = readJson(smallCachePath, {}) || {};
-  const smallBase = "basket random";
+  const smallBase = "contexto";
   const todoSmall = [];
   let smallDirty = false;
   const smallCandidates = priority.filter((x) => x.canIframe || x.canIndependent);
@@ -527,11 +540,11 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
       hit.collision = col.collision;
       hit.collisionReason = col.reason || "";
       it.smallCmp = hit;
-    } else if (todoSmall.length < 24) {
+    } else if (todoSmall.length < 16 && !isGenericCollisionName(it.name)) {
       todoSmall.push(it);
     }
   }
-  if (todoSmall.length > 0) {
+  if (todoSmall.length > 0 && !isTrendsRateLimited()) {
     try {
       const sess = session || await createSession(geo);
       if (sess) {
@@ -593,13 +606,13 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
   const domTtlMs = 7 * 86400_000;
   let domDirty = false;
 
-  const GENERIC_SINGLE_WORD_RE = /^(hey|eggs|remember|ping|drift|dodge|delivery|bridge|bloom|peel|needle|pause|other|others|play|run|jump|drop|click|match|dash|rush|roll|fall|rise|grow|feed|hide|seek|find|push|pull|spin|flip|turn|move|stop|wait|walk|talk|look|read|draw|make|take|give|keep|hold|open|save|load|exit|back|next|home|help|info|more|less|best|good|cool|nice|fast|slow|high|dark|light|fire|ice|wind|rain|snow|star|moon|time|life|love|hate|fear|hope|wish|dream|soul|mind|body|hand|head|face|eyes|foot|food|water|house|room|door|road|city|town|king|queen|hero|boss|war|gun|car|bus|cat|dog|fish|bird|frog|duck|bear|wolf|lion|box|ball|cube|line|dot|spot|ring|coin|gold|gem|key|map|book|card|dice|word|name|code|hack|test|quiz|math|plus|zero|one|two|three|four|five|six|seven|eight|nine|ten)$/i;
+  const GENERIC_SINGLE_WORD_RE = /^(hey|eggs|remember|ping|drift|dodge|delivery|bridge|bloom|peel|needle|pause|other|others|play|run|jump|drop|click|match|dash|rush|roll|fall|rise|grow|feed|hide|seek|find|push|pull|spin|flip|turn|move|stop|wait|walk|talk|look|read|draw|make|take|give|keep|hold|open|save|load|exit|back|next|home|help|info|more|less|best|good|cool|nice|fast|slow|high|dark|light|fire|ice|wind|rain|snow|star|moon|time|life|love|hate|fear|hope|wish|dream|soul|mind|body|hand|head|face|eyes|foot|food|water|house|room|door|road|city|town|king|queen|hero|boss|war|gun|car|bus|cat|dog|fish|bird|frog|duck|bear|wolf|lion|box|ball|cube|line|dot|spot|ring|coin|gold|gem|key|map|book|card|dice|word|name|code|hack|test|quiz|math|plus|zero|one|two|three|four|five|six|seven|eight|nine|ten|resonance|acceptance|revenge|breach|incremental|of the world|2 player games?|two player games?|last light|the long way)$/i;
   const verifiedItems = [];
   for (const it of items) {
     const cleanName = String(it.name || "").trim();
-    const isGenericSingle = GENERIC_SINGLE_WORD_RE.test(cleanName) || (!/\s/.test(cleanName) && cleanName.length <= 7 && !/\d/.test(cleanName) && it.cmp && String(it.cmp.queryUsed || "").toLowerCase() === cleanName.toLowerCase());
-    const mainEv = isGenericSingle ? { ok: false, isSpikeNoise: false } : evaluateSustainedDemand(it.cmp, { minRatioAvg: 0.08, minNonZeroRatio: 0.20, minNonZeroPoints: 6 });
-    const smallEv = isGenericSingle ? { ok: false, isSpikeNoise: false } : evaluateSustainedDemand(it.smallCmp, { minRatioAvg: 0.10, minNonZeroRatio: 0.25, minNonZeroPoints: 6 });
+    const isGenericSingle = GENERIC_SINGLE_WORD_RE.test(cleanName) || isGenericCollisionName(cleanName) || (!/\s/.test(cleanName) && cleanName.length <= 8 && !/\d/.test(cleanName) && !/\.io$/i.test(cleanName));
+    const mainEv = isGenericSingle ? { ok: false, isSpikeNoise: false } : evaluateSustainedDemand(it.cmp, { minRatioAvg: 0.06, minRatioPeak: 0.08, minPeakAvg: 0.015, minNonZeroRatio: 0.18, minNonZeroPoints: 5, minPeakPoints: 3 });
+    const smallEv = isGenericSingle ? { ok: false, isSpikeNoise: false } : evaluateSustainedDemand(it.smallCmp, { minRatioAvg: 0.08, minRatioPeak: 0.10, minPeakAvg: 0.02, minNonZeroRatio: 0.18, minNonZeroPoints: 5, minPeakPoints: 3 });
     const mainOk = mainEv.ok;
     const smallOk = smallEv.ok;
     it.trendsVerified = mainOk || smallOk;
@@ -644,6 +657,9 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
     return b.resonanceCount - a.resonanceCount || (a.rank || 99) - (b.rank || 99);
   });
 
+  const actionableItems = items.filter((x) => x.canIframe || x.canIndependent);
+  const smallDone = actionableItems.filter((x) => evaluateSustainedDemand(x.cmp).ok || (x.smallCmp && x.smallCmp.with === "basket random" && x.smallCmp.timeframe === "today 1-m")).length;
+
   const stats = {
     total: items.length,
     verified: verifiedItems.length,
@@ -651,6 +667,11 @@ export async function runMinigamesRadar(cfg, { force = false } = {}) {
     verifiedSmall: items.filter((x) => x.trendsTier === "small").length,
     canIndependent: verifiedItems.filter((x) => x.canIndependent).length,
     canIframe: verifiedItems.filter((x) => x.canIframe).length,
+    backlog: {
+      actionableTotal: actionableItems.length,
+      done: smallDone,
+      remaining: Math.max(0, actionableItems.length - smallDone),
+    },
     bySource: {
       gamedistribution: items.filter((x) => x.sources.includes("gamedistribution")).length,
       gamemonetize: items.filter((x) => x.sources.includes("gamemonetize")).length,

@@ -5,7 +5,7 @@
 '   再用 sh.Run(cmd, 0, ...)（0 = 隐藏窗口）启动子进程 → 全程零窗口、零任务栏图标。
 '
 ' 用法（任务计划的「操作」里这样填）：
-'   wscript.exe "D:\Source\Skills\findnews\tools\run-hidden.vbs" ^
+'   wscript.exe "D:\Source\projects\new-term-radar\tools\run-hidden.vbs" ^
 '     "D:\Program Files\nodejs\node.exe" collect src\collect.mjs
 '
 ' 参数：<node.exe 路径> <run-logged.mjs 的日志名> <要跑的脚本> [脚本参数...]

@@ -2,25 +2,6 @@
 
 Each feed reads one list and the radar keeps what it has not seen before (state/feeds.json.gz);
 the first run of a feed only takes its snapshot. Names go to the leads like any other signal.
-
-Free:
-- Product Hunt's Atom feed of featured launches;
-- Show HN on Hacker News (Algolia's API), posts with `hn_points` or more;
-- OpenRouter's model list and Civitai's newest checkpoints: new model names;
-- the App Store's top-grossing apps per genre (Apple's RSS; the legacy feed, which has grossing
-  and genres, first, the marketing-tools one when it fails);
-- new entries in awesome lists on GitHub (`awesome`: raw README URLs).
-
-Paid, small:
-- `google_new`: pages Google indexed in the last week under a path (DataForSEO through AIsa, about
-  $0.02 a path, AIsa media credits): Figma community plugins, There's An AI For That tool pages,
-  Chrome Web Store items. The sites themselves are not touched: Figma answers bots with 403 and
-  There's An AI For That with a Cloudflare challenge.
-- `trending`: trending searches on Douyin and TikTok, trending TikTok hashtags and Reddit's
-  trending searches (TikHub through AIsa, $0.001 each), kept only when they name a tool, an
-  effect, a template or AI.
-- `rising`: the root-word method. For each seed ("ai generator", "ai detector", "ai converter" ...)
-  the searches Google Trends calls rising next to it this month (GoAnyAPI, 6 credits a seed).
 """
 from __future__ import annotations
 
@@ -38,7 +19,6 @@ from .i18n import t
 
 TIMEOUT = 20
 SERP = "post_dataforseo_serp_google_organic_live_regular"
-# "AI换脸" has no word boundary between I and 换, so the Latin words are fenced by letters, not by \b
 TOOLISH = re.compile(r"(?<![a-z])(ai|app|tool|generator|filter|effect|template|prompt|editor|maker|bot|gpt|agent|plugin|extension|"
                      r"converter|translator|avatar)s?(?![a-z])|特效|模板|滤镜|工具|生成|剪辑|一键|智能|插件", re.I)
 LABEL = {"producthunt": "Product Hunt", "hn": "Show HN", "openrouter": "OpenRouter", "civitai": "Civitai", "appstore": "App Store",
@@ -58,7 +38,8 @@ def recent(stamp: str, days: int = 2) -> bool:
     except ValueError:
         return False
     when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
-    return (datetime.now(timezone.utc) - when).days < days
+    delta_days = (datetime.now(timezone.utc) - when).total_seconds() / 86400.0
+    return -2.0 <= delta_days <= days
 
 
 def clean(text: str, n: int = 200) -> str:
@@ -87,11 +68,10 @@ def show_hn(c: dict) -> tuple[list[dict], int]:
     out = []
     for h in json.loads(get(url)).get("hits", []):
         m = re.match(r"show hn:\s*(.+?)(?:\s+[–—-]\s+|:\s+|$)", h.get("title") or "", re.I)
-        m = re.match(r"show hn:\s*(.+?)(?:\s+[–—-]\s+|:\s+|$)", h.get("title") or "", re.I)
         if m and len(m.group(1).strip().split()) <= 5 and not re.match(r"^(a|an|the|how|why|what|my|i|we)\s+", m.group(1).strip(), re.I):
             out.append({"key": h["objectID"], "name": m.group(1).strip()[:80], "url": h.get("url") or
                         f"https://news.ycombinator.com/item?id={h['objectID']}", "about": clean(h.get("title") or ""),
-                        "published_at": h.get("created_at") or "", "score": h.get("points") or 0, "fresh": True})          # the query asks for the last two days
+                        "published_at": h.get("created_at") or "", "score": h.get("points") or 0, "fresh": True})
     return out, 0
 
 
@@ -113,17 +93,63 @@ def civitai(c: dict) -> tuple[list[dict], int]:
 
 
 def appstore(c: dict) -> tuple[list[dict], int]:
-    out = []
+    """Only keep genuinely new App Store apps (authentic releaseDate <= 30 days via iTunes Lookup),
+    eliminating legacy chart-reentering apps like FlipaClip (2016) or LOOMY (2020)."""
+    candidates: dict[str, dict] = {}
     for genre in c["app_genres"]:
+        for feed_type in ("newapplications", "newfreeapplications", "topgrossingapplications"):
+            try:
+                feed = json.loads(get(f"https://itunes.apple.com/us/rss/{feed_type}/limit=50/genre={genre}/json"))["feed"]
+                for e in feed.get("entry", []):
+                    app_id = str((e.get("id", {}).get("attributes") or {}).get("im:id") or "").strip()
+                    if not app_id or app_id in candidates:
+                        continue
+                    rel_raw = ((e.get("im:releaseDate") or {}).get("label")) or ""
+                    candidates[app_id] = {
+                        "key": app_id,
+                        "name": e["im:name"]["label"][:80],
+                        "url": e["id"]["label"],
+                        "about": clean(e.get("summary", {}).get("label", "")),
+                        "published_at": rel_raw,
+                    }
+            except (OSError, ValueError, KeyError):
+                continue
+    if not candidates:
         try:
-            feed = json.loads(get(f"https://itunes.apple.com/us/rss/topgrossingapplications/limit=50/genre={genre}/json"))["feed"]
-            for e in feed.get("entry", []):
-                out.append({"key": e["id"]["attributes"]["im:id"], "name": e["im:name"]["label"][:80],
-                            "url": e["id"]["label"], "about": clean(e.get("summary", {}).get("label", ""))})
-        except (OSError, ValueError, KeyError):
             data = json.loads(get("https://rss.marketingtools.apple.com/api/v2/us/apps/top-free/50/apps.json"))
-            out += [{"key": a["id"], "name": a["name"][:80], "url": a["url"], "about": ""} for a in data["feed"]["results"]]
-            break
+            for a in data.get("feed", {}).get("results", []):
+                aid = str(a.get("id") or "").strip()
+                if aid:
+                    candidates[aid] = {
+                        "key": aid, "name": (a.get("name") or "")[:80], "url": a.get("url") or "",
+                        "about": "", "published_at": a.get("releaseDate") or "",
+                    }
+        except (OSError, ValueError, KeyError):
+            return [], 0
+
+    ids = list(candidates.keys())
+    verified_dates: dict[str, str] = {}
+    for idx in range(0, len(ids), 120):
+        batch = ids[idx:idx + 120]
+        try:
+            res = json.loads(get(f"https://itunes.apple.com/lookup?id={','.join(batch)}&country=us"))
+            for item in res.get("results", []):
+                tid = str(item.get("trackId") or "").strip()
+                if tid and item.get("releaseDate"):
+                    verified_dates[tid] = item["releaseDate"]
+                    if tid in candidates and not candidates[tid].get("about") and item.get("description"):
+                        candidates[tid]["about"] = clean(item["description"])
+        except (OSError, ValueError, KeyError):
+            continue
+
+    out = []
+    for aid, info in candidates.items():
+        pub = verified_dates.get(aid) or info.get("published_at") or ""
+        if not pub or not recent(pub, days=30):
+            continue
+        info["published_at"] = pub
+        info["fresh"] = recent(pub, days=14)
+        out.append(info)
     return out, 0
 
 
@@ -150,7 +176,7 @@ def google_new(c: dict) -> tuple[list[dict], int]:
             if i.get("type") == "organic" and i.get("url"):
                 name = re.split(r"\s+[|–—-]\s+", i.get("title") or "")[0]
                 out.append({"key": i["url"], "name": clean(name, 80), "url": i["url"], "about": clean(i.get("description") or ""),
-                            "where": path, "fresh": True})                   # indexed in the last seven days
+                            "where": path, "fresh": True})
     return out, cost
 
 
@@ -176,16 +202,12 @@ def trending(c: dict) -> tuple[list[dict], int]:
 
 
 def rising(c: dict) -> tuple[list[dict], int]:
-    """The rising searches next to each root word ("ai generator", "ai detector" ...): GoAnyAPI Trends, 6 credits a seed,
-    four seeds at a time."""
     out, cost = [], 0
     with ThreadPoolExecutor(4) as pool:
         answers = list(pool.map(goanyapi.related_queries, c["seeds"]))
     for seed, (groups, spent) in zip(c["seeds"], answers):
         cost += spent
         head = [w for w in seed.split() if w != "ai"] or seed.split()
-        # Trends answered "ai generator" with "best pizza near me" and "how to bake a cake" on 2026-10-15: a rising
-        # search that does not share the seed's word is the day's general news, not something people build tools for
         out += [{"key": q, "name": q, "url": "", "about": "", "where": seed, "fresh": True} for q in groups.get("rising", [])
                 if q != seed and any(w in q.split() for w in head)]
     return out, cost
@@ -217,7 +239,7 @@ def feeds(cfg: dict, state: Path, today: date | None = None, weekly: bool = Fals
         fresh = [i for i in items if f"{name}:{i['key']}" not in seen]
         for i in fresh:
             seen[f"{name}:{i['key']}"] = today.isoformat()
-        if first:               # the snapshot is taken; what the source itself dates as recent is news already
+        if first:
             out["first_run"].append(name)
             fresh = [i for i in fresh if i.get("fresh")]
             if not fresh:

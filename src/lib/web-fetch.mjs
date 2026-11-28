@@ -80,7 +80,7 @@ export const CURL_PROFILES = {
     url,
   ],
   "chrome-h2": (url, timeoutMs) => [
-    "-sS", "-L", "--compressed", "--http2", "--tlsv1.2", "--tls-max", "1.3",
+    "-sS", "-L", "--compressed", "--tlsv1.2",
     "--max-time", String(Math.max(5, Math.round(timeoutMs / 1000))),
     "-A", UA,
     "-H", "Accept: " + ACCEPT,

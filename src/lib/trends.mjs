@@ -13,25 +13,81 @@
  *   [9]  rel[]      相关搜索词(最多 150+)
  *   [10] cats[]     官方分类 ID 数组(可多个)
  */
-import { log, retry, sleep } from "./util.mjs";
+import { log, retry, sleep, dataPath, readJson, writeJson, iso } from "./util.mjs";
 
 const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-const HOME = "https://trends.google.com/?geo=US";
+const HOME = "https://trends.google.com/trends/?geo=US";
 const BATCH =
   "https://trends.google.com/_/TrendsUi/data/batchexecute?rpcids=i0OFE&hl=en-US&tz=-480&sct=1";
 
-/** 建立会话：拿到 NID 等 cookie，后续请求带上可显著降低被拦概率 */
-export async function createSession() {
-  const session = { cookie: "", tz: "-480", hl: "en-US" };
-  try {
-    const r = await fetch(HOME, { headers: { "user-agent": UA, "accept-language": session.hl } });
-    const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
-    session.cookie = sc.map((c) => c.split(";")[0]).join("; ");
-  } catch (e) {
-    log("warn", `获取 Google cookie 失败(${e.message})，将不带 cookie 继续`);
+// 进程级共享会话 + 全局 429 熔断器：防止同一轮内 6 个子模块重复握手或在已限流时继续硬撞 20 分钟
+let _sharedSession = null;
+let _consecutive429 = 0;
+let _globalRateLimited = false;
+
+export function isTrendsRateLimited() {
+  return _globalRateLimited;
+}
+
+export function recordTrends429(threshold = 3) {
+  _consecutive429++;
+  if (_consecutive429 >= threshold && !_globalRateLimited) {
+    _globalRateLimited = true;
+    log("warn", `⚡ Google Trends 触发全局 429 熔断保护（连续 ${_consecutive429} 次限流），本轮后续 Trends 请求自动快速跳过以保护 IP`);
   }
+}
+
+export function recordTrendsOk() {
+  _consecutive429 = 0;
+}
+
+export function resetTrendsCircuit() {
+  _consecutive429 = 0;
+  _globalRateLimited = false;
+}
+
+/** 建立会话：带重试 + 本地持久化 NID cookie 兜底，彻底杜绝偶发抖动导致无 cookie 裸奔触发 429 */
+export async function createSession(geo = "US") {
+  if (_sharedSession && _sharedSession.cookie) {
+    return _sharedSession;
+  }
+  const cacheFile = dataPath({ dataDir: "data" }, ".trends-cookie.json");
+  const session = { cookie: "", tz: "-480", hl: "en-US", geo: geo || "US" };
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const r = await fetch(`https://trends.google.com/trends/?geo=${encodeURIComponent(session.geo)}`, {
+        headers: { "user-agent": UA, "accept-language": session.hl },
+        signal: AbortSignal.timeout(12000),
+      });
+      const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+      const cookie = sc.map((c) => c.split(";")[0]).filter(Boolean).join("; ");
+      if (cookie) {
+        session.cookie = cookie;
+        writeJson(cacheFile, { cookie, at: iso() }, true);
+        _sharedSession = session;
+        return session;
+      }
+    } catch (e) {
+      if (attempt < 3) await sleep(1200 * attempt);
+      else log("warn", `获取 Google 新 cookie 失败(${e.message})，尝试回退本地缓存 cookie`);
+    }
+  }
+
+  // 回退本地 7 天内缓存的有效 NID cookie，避免无 cookie 裸奔打 explore
+  const cached = readJson(cacheFile, null);
+  if (cached && cached.cookie && cached.at && Date.now() - Date.parse(cached.at) < 7 * 86400_000) {
+    session.cookie = cached.cookie;
+    session.fromCache = true;
+    _sharedSession = session;
+    log("dim", `  已复用本地缓存 Google NID cookie（保存于 ${String(cached.at).slice(0, 16)}）`);
+    return session;
+  }
+
+  session.noCookie = true;
+  _sharedSession = session;
   return session;
 }
 
