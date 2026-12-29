@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>新词工具站机会校验台 — Trend Verify Radar</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-faint: #64748b;
+      --green-bg: #ecfdf5;
+      --green-fg: #047857;
+      --green-bd: #a7f3d0;
+      --yellow-bg: #fffbeb;
+      --yellow-fg: #b45309;
+      --yellow-bd: #fde68a;
+      --red-bg: #fef2f2;
+      --red-fg: #b91c1c;
+      --red-bd: #fecaca;
+      --blue-bg: #eff6ff;
+      --blue-fg: #1d4ed8;
+      --blue-bd: #bfdbfe;
+      --purple-bg: #f5f3ff;
+      --purple-fg: #6d28d9;
+      --purple-bd: #ddd6fe;
+      --accent: #0f172a;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-soft: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-faint: #94a3b8;
+      --green-bg: #052e22;
+      --green-fg: #34d399;
+      --green-bd: #065f46;
+      --yellow-bg: #2e2005;
+      --yellow-fg: #fbbf24;
+      --yellow-bd: #78350f;
+      --red-bg: #2f0c0c;
+      --red-fg: #f87171;
+      --red-bd: #7f1d1d;
+      --blue-bg: #0f2140;
+      --blue-fg: #60a5fa;
+      --blue-bd: #1e3a8a;
+      --purple-bg: #221345;
+      --purple-fg: #a78bfa;
+      --purple-bd: #4c1d95;
+      --accent: #38bdf8;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 64px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 18px;
+    }
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .eyebrow {
+      font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text-faint); font-weight: 700;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .meta-pill {
+      font-size: 12px; color: var(--text-muted); background: var(--surface);
+      border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px;
+    }
+    .btn {
+      cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); transition: all 0.15s;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; box-shadow: var(--shadow);
+    }
+    .kpi .label { font-size: 12px; color: var(--text-faint); margin-bottom: 4px; }
+    .kpi .num { font-size: 24px; font-weight: 800; line-height: 1.1; }
+    .kpi.green .num { color: var(--green-fg); }
+    .kpi.yellow .num { color: var(--yellow-fg); }
+    .kpi.red .num { color: var(--red-fg); }
+    .kpi.blue .num { color: var(--blue-fg); }
+
+    .filters {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; margin-bottom: 18px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filter-label { font-size: 12px; font-weight: 700; color: var(--text-faint); min-width: 56px; }
+    .chip {
+      cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-soft); color: var(--text-muted); transition: all 0.12s;
+    }
+    .chip:hover { border-color: var(--text-muted); color: var(--text); }
+    .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .search-input, .select-input {
+      font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    }
+    .search-input { flex: 1; min-width: 200px; }
+
+    .banner {
+      background: var(--blue-bg); border: 1px solid var(--blue-bd); color: var(--blue-fg);
+      border-radius: 10px; padding: 10px 14px; font-size: 12.5px; margin-bottom: 16px;
+      display: none;
+    }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 14px; }
+    @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+      position: relative;
+    }
+    .card.light-green { border-left: 4px solid var(--green-fg); }
+    .card.light-yellow { border-left: 4px solid var(--yellow-fg); }
+    .card.light-red { border-left: 4px solid var(--red-fg); opacity: 0.78; }
+    .card.is-done { opacity: 0.65; }
+
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .kw-title { margin: 0; font-size: 17px; font-weight: 800; word-break: break-word; }
+    .score-box {
+      flex-shrink: 0; text-align: center; padding: 4px 10px; border-radius: 10px;
+      font-weight: 800; font-size: 15px; border: 1px solid transparent;
+    }
+    .score-box.green { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); }
+    .score-box.yellow { background: var(--yellow-bg); color: var(--yellow-fg); border-color: var(--yellow-bd); }
+    .score-box.red { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-bd); }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface-soft); color: var(--text-muted);
+    }
+    .badge.track { background: var(--purple-bg); color: var(--purple-fg); border-color: var(--purple-bd); }
+    .badge.src { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--blue-bd); }
+    .badge.free { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); cursor: pointer; }
+    .badge.taken { color: var(--text-faint); }
+    .badge.dual { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+
+    .summary { font-size: 13.5px; color: var(--text-muted); margin: 0; }
+    .ai-box {
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .ai-row { display: flex; gap: 6px; align-items: baseline; }
+    .ai-k { font-weight: 700; color: var(--text); white-space: nowrap; font-size: 12px; }
+    .ai-v { color: var(--text-muted); word-break: break-word; }
+    .code-copy {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; background: var(--surface); border: 1px solid var(--border);
+      padding: 1px 6px; border-radius: 5px; cursor: pointer; color: var(--text);
+    }
+    .code-copy:hover { border-color: var(--accent); }
+
+    .serp-line { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 12px; }
+    .serp-pill {
+      padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      text-decoration: none; border: 1px solid transparent;
+    }
+    .serp-pill.weak_ugc { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); }
+    .serp-pill.giant { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-bd); }
+    .serp-pill.dedicated { background: var(--yellow-bg); color: var(--yellow-fg); border-color: var(--yellow-bd); }
+    .serp-pill.other { background: var(--surface-soft); color: var(--text-muted); border-color: var(--border); }
+
+    .notes { font-size: 12px; color: var(--text-faint); display: flex; flex-direction: column; gap: 3px; }
+    .notes .ok { color: var(--green-fg); }
+    .notes .warn { color: var(--yellow-fg); }
+
+    .card-foot {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); margin-top: auto;
+    }
+    .links, .marks { display: flex; flex-wrap: wrap; gap: 6px; }
+    .empty {
+      text-align: center; padding: 48px 16px; color: var(--text-faint);
+      background: var(--surface); border: 1px dashed var(--border); border-radius: 14px;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--text); color: var(--bg);
+      padding: 8px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <span class="eyebrow">Trend Verify Radar · Multi-Track Opportunity Desk</span>
+        <h1>新词工具站机会校验台</h1>
+      </div>
+      <div class="top-actions">
+        <span class="meta-pill" id="metaUpdated">加载数据中...</span>
+        <span class="meta-pill" id="metaAi">AI 模式检测中</span>
+        <button class="btn" id="btnTheme" title="切换深浅色">🌗 主题</button>
+      </div>
+    </header>
+
+    <div class="banner" id="aiHintBanner"></div>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="filters">
+      <div class="filter-row">
+        <span class="filter-label">评级</span>
+        <button class="chip active" data-group="light" data-val="actionable">可执行 (绿+黄)</button>
+        <button class="chip" data-group="light" data-val="green">🟢 仅绿灯</button>
+        <button class="chip" data-group="light" data-val="yellow">🟡 仅黄灯</button>
+        <button class="chip" data-group="light" data-val="red">🔴 红灯复盘</button>
+        <button class="chip" data-group="light" data-val="all">全部</button>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">赛道</span>
+        <button class="chip active" data-group="track" data-val="all">全部赛道</button>
+        <button class="chip" data-group="track" data-val="frontend_tool">⚡ 纯前端免费小工具</button>
+        <button class="chip" data-group="track" data-val="ai_play_prompt">🎨 AI 玩法/Prompt</button>
+        <button class="chip" data-group="track" data-val="model_ecosystem">🤖 新模型/软件衍生</button>
+        <button class="chip" data-group="track" data-val="game_tool">🎮 游戏工具/攻略</button>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">来源</span>
+        <button class="chip active" data-group="source" data-val="all">全部来源</button>
+        <button class="chip" data-group="source" data-val="tool_sitemap">🛠️ 13 大工具站 Sitemap</button>
+        <button class="chip" data-group="source" data-val="trend_delivery_tier1">🔥 trend.delivery 第一梯队</button>
+        <button class="chip" data-group="source" data-val="media_io_new">🎬 Media.io 新增</button>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">筛选</span>
+        <input class="search-input" id="searchInput" type="search" placeholder="搜索关键词 / 背景 / 域名 / 占位网站..." />
+        <select class="select-input" id="daysSelect">
+          <option value="14">近 14 天全部</option>
+          <option value="7">近 7 天</option>
+          <option value="3">近 3 天</option>
+          <option value="1">仅今天</option>
+        </select>
+        <select class="select-input" id="sortSelect">
+          <option value="score">按综合分排序</option>
+          <option value="day">按发现日期最新</option>
+          <option value="ugc">按 UGC 弱竞争位最多</option>
+        </select>
+        <button class="chip" id="toggleFreeDom">只看 .com/.ai 可注</button>
+        <button class="chip" id="toggleStar">只看 ⭐ 待做</button>
+        <button class="chip active" id="toggleHideIgnored">隐藏已忽略</button>
+      </div>
+    </section>
+
+    <main class="cards" id="cards"></main>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const LS_MARKS = "trend_verify_marks_v1";
+    const LS_THEME = "trend_verify_theme_v1";
+
+    const state = {
+      data: null,
+      light: "actionable",
+      track: "all",
+      source: "all",
+      days: 14,
+      sort: "score",
+      q: "",
+      onlyFreeDom: false,
+      onlyStar: false,
+      hideIgnored: true,
+      marks: loadMarks(),
+    };
+
+    function loadMarks() {
+      try { return JSON.parse(localStorage.getItem(LS_MARKS) || "{}"); } catch { return {}; }
+    }
+    function saveMarks() {
+      try { localStorage.setItem(LS_MARKS, JSON.stringify(state.marks)); } catch {}
+    }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function fmtBJ(isoStr) {
+      if (!isoStr) return "—";
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return isoStr;
+      return new Intl.DateTimeFormat("zh-CN", {
+        timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false
+      }).format(d) + " 北京时间";
+    }
+    function copyText(text, label = "已复制") {
+      navigator.clipboard?.writeText(text).then(() => toast(`${label}: ${text}`)).catch(() => toast("复制失败"));
+    }
+
+    async function loadData() {
+      const candidates = [
+        "./data/history.json",
+        "/data/trend-verify/history.json",
+        "./data/latest.json",
+        "/data/trend-verify/latest.json",
+      ];
+      for (const url of candidates) {
+        try {
+          const r = await fetch(url + "?t=" + Date.now(), { cache: "no-store" });
+          if (r.ok) {
+            const json = await r.json();
+            if (Array.isArray(json.records)) return json;
+          }
+        } catch {}
+      }
+      throw new Error("未找到 history.json 或 latest.json，请先运行 npm run trend:verify");
+    }
+
+    function applyTheme(t) {
+      document.documentElement.setAttribute("data-theme", t);
+      try { localStorage.setItem(LS_THEME, t); } catch {}
+    }
+
+    function renderKpis(records) {
+      const green = records.filter((r) => r.eval?.light === "green").length;
+      const yellow = records.filter((r) => r.eval?.light === "yellow").length;
+      const red = records.filter((r) => r.eval?.light === "red").length;
+      const toolTrack = records.filter((r) => r.eval?.track?.id === "frontend_tool" && r.eval?.light !== "red").length;
+      const toolSitemap = records.filter((r) => r.item?.source === "tool_sitemap" && r.eval?.light !== "red").length;
+      const freeDom = records.filter((r) => r.eval?.light !== "red" && (r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree)).length;
+
+      document.getElementById("kpiGrid").innerHTML = [
+        { cls: "green", label: "🟢 绿灯立刻做", num: green },
+        { cls: "yellow", label: "🟡 黄灯母站测", num: yellow },
+        { cls: "red", label: "🔴 红灯已过滤", num: red },
+        { cls: "blue", label: "⚡ 纯前端工具机会", num: toolTrack },
+        { cls: "", label: "🛠️ 13大工具站线索", num: toolSitemap },
+        { cls: "green", label: "🌐 .com/.ai 可注册", num: freeDom },
+      ].map((k) => `<div class="kpi ${k.cls}"><div class="label">${k.label}</div><div class="num">${k.num}</div></div>`).join("");
+    }
+
+    function getFiltered() {
+      const all = state.data?.records || [];
+      const bjNow = Date.now() + 8 * 3600_000;
+      const cutoffDate = new Date(bjNow - (state.days - 1) * 86400_000).toISOString().slice(0, 10);
+      const q = state.q.trim().toLowerCase();
+
+      return all
+        .filter((r) => {
+          const light = r.eval?.light || "yellow";
+          if (state.light === "actionable" && light === "red") return false;
+          if (["green", "yellow", "red"].includes(state.light) && light !== state.light) return false;
+          if (state.track !== "all" && r.eval?.track?.id !== state.track) return false;
+          if (state.source !== "all" && r.item?.source !== state.source) return false;
+          if (r.item?.day && r.item.day < cutoffDate) return false;
+          if (state.onlyFreeDom && !(r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree)) return false;
+
+          const mark = state.marks[r.item?.normKey] || "";
+          if (state.onlyStar && mark !== "star") return false;
+          if (state.hideIgnored && mark === "ignore") return false;
+
+          if (q) {
+            const hay = [
+              r.item?.keyword, r.item?.summary, r.eval?.track?.label,
+              r.ai?.verdict, r.ai?.mvp, r.ai?.seoTitle,
+              ...(r.serp?.top5 || []).map((x) => x.site),
+            ].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          if (state.sort === "day") {
+            const dc = String(b.item?.day || "").localeCompare(String(a.item?.day || ""));
+            if (dc !== 0) return dc;
+            return (b.eval?.score || 0) - (a.eval?.score || 0);
+          }
+          if (state.sort === "ugc") {
+            return (b.serp?.weakUgcCount || 0) - (a.serp?.weakUgcCount || 0) || (b.eval?.score || 0) - (a.eval?.score || 0);
+          }
+          return (b.eval?.score || 0) - (a.eval?.score || 0);
+        });
+    }
+
+    function renderCards() {
+      const list = getFiltered();
+      const el = document.getElementById("cards");
+      if (!list.length) {
+        el.innerHTML = `<div class="empty" style="grid-column:1/-1">当前筛选条件下暂无标的，可放宽赛道 / 评级 / 时间范围查看。</div>`;
+        return;
+      }
+
+      el.innerHTML = list.map((r) => {
+        const it = r.item || {};
+        const ev = r.eval || {};
+        const s = r.serp || {};
+        const ai = r.ai || null;
+        const d = s.domain || {};
+        const light = ev.light || "yellow";
+        const mark = state.marks[it.normKey] || "";
+
+        const domBadges = [];
+        if (d.joinedCom) {
+          if (d.dotComFree === true) {
+            domBadges.push(`<span class="badge free" onclick="copyText('${esc(d.joinedCom)}','已复制可注域名')">✅ ${esc(d.joinedCom)}</span>`);
+          } else if (d.dotComFree === false) {
+            domBadges.push(`<span class="badge taken">❌ .com已注</span>`);
+          }
+        }
+        if (d.dotAi && d.dotAiFree === true) {
+          domBadges.push(`<span class="badge free" onclick="copyText('${esc(d.dotAi)}','已复制可注域名')">✅ ${esc(d.dotAi)}</span>`);
+        }
+
+        const serpPills = (s.top5 || []).map((x) => {
+          const tag = x.bucket === "weak_ugc" ? "UGC" : x.bucket === "giant" ? "大厂" : x.bucket === "dedicated" ? "专站" : "一般";
+          return `<a class="serp-pill ${esc(x.bucket)}" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.site)}${x.isHomepage ? "·首页" : ""} (${tag})</a>`;
+        }).join("");
+
+        const gSearch = `https://www.google.com/search?hl=en&gl=us&q=${encodeURIComponent(it.keyword || "")}`;
+        const gTrends = `https://trends.google.com/trends/explore?date=today%201-m&geo=US&q=${encodeURIComponent(it.keyword || "")},GPTs`;
+
+        return `
+          <article class="card light-${light} ${mark === "done" ? "is-done" : ""}">
+            <div class="card-head">
+              <div>
+                <h2 class="kw-title">${esc(it.keyword)}</h2>
+              </div>
+              <div class="score-box ${light}">${ev.score ?? 0} 分</div>
+            </div>
+
+            <div class="badges">
+              <span class="badge track">${esc(ev.track?.label || "未分类")}</span>
+              <span class="badge src">${esc(it.tier || it.source)} · ${esc(it.day)}</span>
+              ${it.dualSignal ? `<span class="badge dual">🔥 双信号共振</span>` : ""}
+              ${r.trends?.ok ? `<span class="badge">📈 ${esc(r.trends.ratioPeak)}x GPTs</span>` : ""}
+              ${domBadges.join("")}
+            </div>
+
+            ${it.summary ? `<p class="summary">${esc(it.summary)}</p>` : ""}
+
+            <div class="ai-box">
+              ${ai?.verdict ? `<div class="ai-row"><span class="ai-k">🧠 AI 判断</span><span class="ai-v"><strong>${esc(ai.verdict)}</strong></span></div>` : ""}
+              <div class="ai-row">
+                <span class="ai-k">🏗️ 站型建议</span>
+                <span class="ai-v"><strong>${esc(ev.siteStrategy)}</strong> · Slug <span class="code-copy" onclick="copyText('${esc(ev.suggestedSlug)}','已复制 Slug')">${esc(ev.suggestedSlug)}</span></span>
+              </div>
+              ${ai?.seoTitle ? `<div class="ai-row"><span class="ai-k">🔎 SEO Title</span><span class="ai-v"><span class="code-copy" onclick="copyText('${esc(ai.seoTitle)}','已复制 Title')">${esc(ai.seoTitle)}</span></span></div>` : ""}
+              <div class="ai-row"><span class="ai-k">🎯 错位切入</span><span class="ai-v">${esc(ev.differentiationAngle)}</span></div>
+              ${ai?.mvp ? `<div class="ai-row"><span class="ai-k">⚡ 24h MVP</span><span class="ai-v">${esc(ai.mvp)}</span></div>` : ""}
+              ${ai?.monetization ? `<div class="ai-row"><span class="ai-k">💰 建议变现</span><span class="ai-v">${esc(ai.monetization)}</span></div>` : ""}
+            </div>
+
+            <div class="serp-line">
+              <strong>SERP 前10：</strong>
+              <span>专站 ${s.dedicatedCount ?? "?"} · 大厂 ${s.giantCount ?? "?"} · UGC ${s.weakUgcCount ?? "?"}</span>
+              ${serpPills}
+            </div>
+
+            <div class="notes">
+              ${(ev.reasons || []).length ? `<div class="ok">✓ ${esc(ev.reasons.join("；"))}</div>` : ""}
+              ${(ev.warnings || []).length ? `<div class="warn">⚠ ${esc(ev.warnings.join("；"))}</div>` : ""}
+            </div>
+
+            <div class="card-foot">
+              <div class="links">
+                <a class="btn" href="${gSearch}" target="_blank" rel="noopener">Google SERP ↗</a>
+                <a class="btn" href="${gTrends}" target="_blank" rel="noopener">Trends ↗</a>
+                ${it.detailUrl ? `<a class="btn" href="${esc(it.detailUrl)}" target="_blank" rel="noopener">来源页 ↗</a>` : ""}
+                ${it.webcafeUrl ? `<a class="btn" href="${esc(it.webcafeUrl)}" target="_blank" rel="noopener">哥飞新词 ↗</a>` : ""}
+              </div>
+              <div class="marks">
+                <button class="btn ${mark === "star" ? "active" : ""}" onclick="setMark('${esc(it.normKey)}','star')">⭐ 待做</button>
+                <button class="btn ${mark === "done" ? "active" : ""}" onclick="setMark('${esc(it.normKey)}','done')">✓ 已做</button>
+                <button class="btn ${mark === "ignore" ? "active" : ""}" onclick="setMark('${esc(it.normKey)}','ignore')">✕ 忽略</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    window.copyText = copyText;
+    window.setMark = function (key, val) {
+      state.marks[key] = state.marks[key] === val ? "" : val;
+      saveMarks();
+      renderCards();
+    };
+
+    function bindEvents() {
+      document.querySelectorAll(".chip[data-group]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const g = btn.dataset.group;
+          state[g] = btn.dataset.val;
+          document.querySelectorAll(`.chip[data-group="${g}"]`).forEach((b) => b.classList.toggle("active", b === btn));
+          renderCards();
+        });
+      });
+      document.getElementById("searchInput").addEventListener("input", (e) => { state.q = e.target.value; renderCards(); });
+      document.getElementById("daysSelect").addEventListener("change", (e) => { state.days = Number(e.target.value); renderCards(); });
+      document.getElementById("sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; renderCards(); });
+      document.getElementById("toggleFreeDom").addEventListener("click", (e) => {
+        state.onlyFreeDom = !state.onlyFreeDom;
+        e.currentTarget.classList.toggle("active", state.onlyFreeDom);
+        renderCards();
+      });
+      document.getElementById("toggleStar").addEventListener("click", (e) => {
+        state.onlyStar = !state.onlyStar;
+        e.currentTarget.classList.toggle("active", state.onlyStar);
+        renderCards();
+      });
+      document.getElementById("toggleHideIgnored").addEventListener("click", (e) => {
+        state.hideIgnored = !state.hideIgnored;
+        e.currentTarget.classList.toggle("active", state.hideIgnored);
+        renderCards();
+      });
+      document.getElementById("btnTheme").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(cur);
+      });
+    }
+
+    (async function init() {
+      const savedTheme = localStorage.getItem(LS_THEME) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      applyTheme(savedTheme);
+      bindEvents();
+      try {
+        state.data = await loadData();
+        document.getElementById("metaUpdated").textContent = "更新于 " + fmtBJ(state.data.generatedAt);
+        const aiMode = state.data.aiStats?.mode;
+        const aiEl = document.getElementById("metaAi");
+        if (aiMode === "active") {
+          aiEl.textContent = "🧠 DeepSeek AI 决策已启用 (" + (state.data.aiStats.model || "deepseek-chat") + ")";
+        } else {
+          aiEl.textContent = "📐 当前为规则模式（未配 DeepSeek Key）";
+          const b = document.getElementById("aiHintBanner");
+          b.style.display = "block";
+          b.innerHTML = "💡 提示：目前未检测到 <code>DEEPSEEK_API_KEY</code>，页面展示的是规则评级与错位模板。在本地 <code>.env</code> 或 GitHub 仓库 <strong>Settings → Secrets → Actions</strong> 中配置 <code>DEEPSEEK_API_KEY</code> 后，下次运行将自动解锁每张卡片的 AI 核心判断、英文 SEO Title 与 24h MVP 方案。";
+        }
+        renderKpis(state.data.records || []);
+        renderCards();
+      } catch (e) {
+        document.getElementById("cards").innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(e.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>
+

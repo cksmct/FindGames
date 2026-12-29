@@ -1,0 +1,106 @@
+name: Trend Verify Radar
+
+# 独立轻量定时工作流：与原 radar.yml / radar-data 分支彻底隔离
+# 北京时间 09:00（UTC 01:00）和 21:00（UTC 13:00）各运行一次，单次约 1~2 分钟，月耗约 60 分钟
+on:
+  schedule:
+    - cron: "0 1,13 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "回溯天数（首次手动建议填 7 或 10，日常定时默认 2）"
+        required: false
+        default: "3"
+      include_tier2:
+        description: "是否额外纳入 trend.delivery 第二梯队（新模型落地页）"
+        type: boolean
+        required: false
+        default: false
+      force:
+        description: "忽略 7 天去重缓存强制重测"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: trend-verify
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # 1) 从独立状态分支 trend-verify-state 恢复历史去重缓存、AI 缓存和 13 大工具站快照
+      - name: 恢复独立校验状态（trend-verify-state）
+        run: |
+          set +e
+          git fetch --depth=1 origin trend-verify-state:refs/remotes/origin/trend-verify-state 2>/dev/null
+          if git rev-parse --verify origin/trend-verify-state >/dev/null 2>&1; then
+            git archive origin/trend-verify-state data/trend-verify 2>/dev/null | tar -x 2>/dev/null
+            echo "已恢复历史状态："
+            ls -la data/trend-verify || true
+          else
+            echo "首次运行（trend-verify-state 分支尚不存在），将自动初始化"
+          fi
+
+      # 2) 运行新词工具站校验（trend.delivery + 13大工具站 Sitemap + SERP + RDAP + DeepSeek 决策卡）
+      - name: 运行新词校验与静态页组装
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          DAYS="${{ github.event.inputs.days }}"
+          if [ -z "$DAYS" ]; then DAYS="2"; fi
+          ARGS="--days $DAYS --ci-state --build-site --max 35"
+          if [ "${{ github.event.inputs.include_tier2 }}" = "true" ]; then ARGS="$ARGS --include-tier2"; fi
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          echo "执行参数: $ARGS"
+          node src/trend-verify.mjs $ARGS
+
+      # 3) 将去重与 AI 缓存写回独立分支 trend-verify-state（单提交覆盖，绝不膨胀主分支）
+      - name: 保存校验状态到 trend-verify-state 分支
+        run: |
+          set -e
+          if [ ! -d data/trend-verify ]; then
+            echo "无状态目录，跳过保存"
+            exit 0
+          fi
+          mkdir -p /tmp/tv-state/data
+          cp -r data/trend-verify /tmp/tv-state/data/trend-verify
+          cd /tmp/tv-state
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data/trend-verify
+          git commit -q -m "trend-verify state: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:trend-verify-state
+
+      # 4) 自动部署独立静态网页看板到 GitHub Pages
+      - name: 配置 GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传看板产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-trend-verify
+
+      - name: 发布到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+

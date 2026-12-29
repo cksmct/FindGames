@@ -27,6 +27,10 @@
     "verdicts:online": "node src/audit-verdicts.mjs --from-ref origin/radar-data --top 12",
     "verdicts:breakdown": "node src/audit-verdicts.mjs --from-ref origin/radar-data --breakdown 12",
     "site-stats": "node src/site-stats.mjs",
-    "site-stats:check": "node src/site-stats.mjs --check"
+    "site-stats:check": "node src/site-stats.mjs --check",
+    "trend:verify": "node src/trend-verify.mjs",
+    "trend:verify:3d": "node src/trend-verify.mjs --days 3 --build-site",
+    "trend:verify:10d": "node src/trend-verify.mjs --days 10 --max 60 --build-site",
+    "trend:preview": "node src/serve.mjs --root dist-trend-verify --port 8788"
   }
 }
