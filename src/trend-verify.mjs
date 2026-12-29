@@ -25,7 +25,7 @@ import {
   buildClusterKey,
   serpPause,
 } from "./lib/tool-serp.mjs";
-import { enrichWithAiDecisions } from "./lib/trend-ai.mjs";
+import { enrichWithAiDecisions, applyAiCard } from "./lib/trend-ai.mjs";
 import { createSession, isTrendsRateLimited } from "./lib/trends.mjs";
 import { fetchCompareGroup } from "./lib/interest.mjs";
 
@@ -152,6 +152,7 @@ async function batchCheckTrends30dVsGpts(items, cfg) {
         const tailAvg = tail.reduce((a, b) => a + b, 0) / tail.length;
         const slope = headAvg > 0 ? (tailAvg - headAvg) / headAvg : tailAvg > 0 ? 1 : 0;
 
+        // 统一除以 refAvg（GPTs 30 天日均），保证数学上 100% 满足 ratioPeak >= ratioAvg，消除反直觉的“均值 > 峰值”
         out.set(it.normKey, {
           ok: true,
           timeframe: TRENDS_TIMEFRAME,
@@ -163,10 +164,9 @@ async function batchCheckTrends30dVsGpts(items, cfg) {
           nz,
           len: s.length,
           nzRatio: Number(nzRatio.toFixed(2)),
-          ratioPeak: Number((peak / refPeak).toFixed(3)),
+          ratioPeak: Number((peak / refAvg).toFixed(3)),
           ratioAvg: Number((avg / refAvg).toFixed(3)),
           slope: Number(slope.toFixed(2)),
-          // 保存完整 30 天双曲线供网页 sparkCompare 绘制 SVG 对比折线图
           series: s,
           baseSeries: refSeries,
           refScale: 0.1,
@@ -262,21 +262,27 @@ function collapseSimilarRecords(records) {
     });
 
     const primary = { ...list[0] };
-    // 取整簇最早一次冒出时间作为参考，同时保留主卡最新动态
+    const primaryNorm = normalizeKeyword(primary.item.keyword);
     const earliestIso = list.map((x) => firstSeenOf(x).isoTs).filter(Boolean).sort()[0] || firstSeenOf(primary).isoTs;
     primary.firstSeenAt = firstSeenOf(primary).isoTs || earliestIso;
     primary.firstSeenDay = firstSeenOf(primary).bjDay;
 
-    if (list.length > 1) {
-      primary.variants = list.slice(1).map((x) => ({
-        keyword: x.item.keyword,
+    // 严格去重并排除自身（永不出现“已自动折叠自己”或重复变体词）
+    const seenVar = new Set([primaryNorm]);
+    const cleanVariants = [];
+    for (const x of list.slice(1)) {
+      const kw = String(x.item?.keyword || "").replace(/\s*(?:哥飞新词|第一梯队|第二梯队|第三梯队)\s*$/g, "").trim();
+      const nk = normalizeKeyword(kw);
+      if (!nk || seenVar.has(nk)) continue;
+      seenVar.add(nk);
+      cleanVariants.push({
+        keyword: kw,
         day: x.item.day,
         tier: x.eval?.shortLabel || "",
         detailUrl: x.item.detailUrl || null,
-      }));
-    } else {
-      primary.variants = [];
+      });
     }
+    primary.variants = cleanVariants;
     out.push(primary);
   }
 
@@ -491,9 +497,32 @@ async function main() {
     `候选池去重后共 ${rawItems.length} 词（第一梯队 ${stats.tier1Found} · 二/三梯队捞宝 ${stats.unfilteredGemsFound} · 13大工具站 ${stats.toolSitemapFound} · Media.io ${stats.mediaIoFound}）`
   );
 
-  // 3) 历史去重（若旧缓存不是 30 天双线版本，自动刷新为 30 天双线！）
+  // 3) 加载并清洗历史去重库（按归一化 keyword 全量合并旧 Key，彻底消灭双 vevo trend 及粘连脏字）
   const seen = readJson(seenFile, { updatedAt: null, entries: {} });
-  const entries = seen.entries || {};
+  const rawEntries = seen.entries || {};
+  const entries = {};
+  for (const v of Object.values(rawEntries)) {
+    if (!v || !v.item?.keyword) continue;
+    v.item.keyword = String(v.item.keyword).replace(/\s*(?:哥飞新词|第一梯队|第二梯队|第三梯队)\s*$/g, "").trim();
+    const nk = normalizeKeyword(v.item.keyword);
+    if (!nk) continue;
+    v.item.normKey = nk;
+    const prev = entries[nk];
+    if (!prev) {
+      entries[nk] = v;
+    } else {
+      // 保留更新且具备 30 天曲线的记录，但锁定两者中更早的 firstSeenAt
+      const prevHas30 = prev?.trends?.timeframe === TRENDS_TIMEFRAME && Array.isArray(prev?.trends?.series);
+      const curHas30 = v?.trends?.timeframe === TRENDS_TIMEFRAME && Array.isArray(v?.trends?.series);
+      const keepCur = (curHas30 && !prevHas30) || (curHas30 === prevHas30 && String(v.verifiedAt || "") > String(prev.verifiedAt || ""));
+      const winner = keepCur ? v : prev;
+      const loser = keepCur ? prev : v;
+      const tA = winner.firstSeenAt || winner.item?.discoveredAt || winner.verifiedAt || "";
+      const tB = loser.firstSeenAt || loser.item?.discoveredAt || loser.verifiedAt || "";
+      winner.firstSeenAt = [tA, tB].filter(Boolean).sort()[0] || tA;
+      entries[nk] = winner;
+    }
+  }
   const nowMs = Date.now();
   const ttlMs = SEEN_TTL_DAYS * 86400_000;
 
@@ -503,8 +532,9 @@ async function main() {
   for (const it of rawItems) {
     const prev = entries[it.normKey];
     const has30dSeries = prev?.trends?.timeframe === TRENDS_TIMEFRAME && Array.isArray(prev?.trends?.series);
-    const hasCleanSerp = prev?.serp && typeof prev.serp.offTopic === "boolean";
-    const fresh = prev && prev.verifiedAt && nowMs - Date.parse(prev.verifiedAt) < ttlMs && has30dSeries && hasCleanSerp;
+    // 需要具备新版首词毒丸检测字段 firstWordPoison，旧缓存自动重检以清掉 Bing 首词截断垃圾
+    const hasPoisonGuard = prev?.serp && typeof prev.serp.firstWordPoison === "boolean";
+    const fresh = prev && prev.verifiedAt && nowMs - Date.parse(prev.verifiedAt) < ttlMs && has30dSeries && hasPoisonGuard;
     const upgraded = prev && it.dualSignal && !prev.item?.dualSignal;
     if (fresh && !force && !upgraded) {
       skippedCached++;
@@ -559,22 +589,36 @@ async function main() {
     if (i < batch.length - 1) await serpPause(1100);
   }
 
-  // 6) 对近 14 天所有记录（含命中缓存的旧记录）统一用客观四档口径即时重算，彻底消除旧版黑盒分
+  // 6) 对近 14 天所有记录统一用客观四档口径重算 + 修复历史 Trends 同分母比值 + 施加 AI 站型硬约束
   const rawRecent = Object.values(entries)
     .filter((v) => v && v.verifiedAt && nowMs - Date.parse(v.verifiedAt) <= HISTORY_KEEP_DAYS * 86400_000)
     .map((v) => {
-      const freshEval = evaluateOpportunity(v.item, v.serp, v.trends);
-      // 保留已有 AI 卡片校正后的赛道/站型/错位切入
-      if (v.ai) {
-        if (v.ai.trackId && v.ai.trackLabel) freshEval.track = { id: v.ai.trackId, label: v.ai.trackLabel };
-        if (v.ai.siteType) freshEval.siteStrategy = v.ai.siteType;
-        if (v.ai.differentiation) freshEval.differentiationAngle = v.ai.differentiation;
-        if (v.ai.seoSlug) {
-          const pfx = freshEval.track?.id === "ai_play_prompt" ? "/templates/" : freshEval.track?.id === "game_tool" ? "/games/" : "/tools/";
-          freshEval.suggestedSlug = `${pfx}${v.ai.seoSlug}`;
-        }
+      // 重算历史 Trends 的 ratioPeak（统一用 refAvg 同分母，彻底消灭 均值 > 峰值）
+      if (v.trends?.ok && Array.isArray(v.trends.series) && Array.isArray(v.trends.baseSeries) && v.trends.baseSeries.length) {
+        const refAvg = Math.max(0.5, v.trends.baseSeries.reduce((a, b) => a + (Number(b) || 0), 0) / v.trends.baseSeries.length);
+        const sPeak = Math.max(0, ...v.trends.series.map((x) => Number(x) || 0));
+        const sAvg = v.trends.series.reduce((a, b) => a + (Number(b) || 0), 0) / Math.max(1, v.trends.series.length);
+        v.trends.ratioPeak = Number((sPeak / refAvg).toFixed(3));
+        v.trends.ratioAvg = Number((sAvg / refAvg).toFixed(3));
+      } else if (v.trends?.ok && v.trends.ratioAvg > v.trends.ratioPeak) {
+        v.trends.ratioPeak = v.trends.ratioAvg;
       }
-      v.eval = freshEval;
+      // 清洗旧缓存里残留的 msockid= 与 %C2%A0；若 SERP 判定搜偏则彻底清空 top5 防止误导
+      if (v.serp && !v.serp.ok) {
+        v.serp.top5 = [];
+      } else if (Array.isArray(v.serp?.top5)) {
+        v.serp.top5 = v.serp.top5.map((x) => {
+          let u = String(x.url || "").replace(/(?:%c2%a0|%20|\u00a0|\s)+$/gi, "").trim();
+          try {
+            const parsed = new URL(u);
+            parsed.searchParams.delete("msockid");
+            u = parsed.href;
+          } catch {}
+          return { ...x, url: u };
+        });
+      }
+      v.eval = evaluateOpportunity(v.item, v.serp, v.trends);
+      if (v.ai) applyAiCard(v, v.ai);
       if (!v.firstSeenAt) v.firstSeenAt = v.item?.discoveredAt || v.verifiedAt;
       return v;
     });

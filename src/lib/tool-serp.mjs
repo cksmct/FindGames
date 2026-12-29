@@ -32,17 +32,28 @@ function siteOf(host) {
 }
 
 function cleanUrl(raw) {
-  return String(raw || "")
+  const s = String(raw || "")
     .replace(/(?:%c2%a0|%20|\u00a0|\s)+$/gi, "")
     .trim();
+  try {
+    const u = new URL(s);
+    for (const p of ["msockid", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "fbclid", "gclid"]) {
+      u.searchParams.delete(p);
+    }
+    return u.href;
+  } catch {
+    return s;
+  }
 }
 
-/** 明显与工具/玩法需求无关的词典、政府、医疗门户噪音（Yahoo/Bing 搜偏时常见） */
+/** 明显与工具/玩法需求无关的词典、政府、医疗门户噪音（Bing 首词截断时常见） */
 const IRRELEVANT_NOISE_SITES = new Set([
   "cambridge.org", "merriam-webster.com", "dictionary.com", "oxfordlearnersdictionaries.com",
   "collinsdictionary.com", "spanishdict.com", "wordreference.com", "linguee.com",
   "thesaurus.com", "britannica.com", "history.com", "ssa.gov", "justice.gov",
   "irs.gov", "dfas.mil", "mychart.org", "myactivity.google.com", "trendmicro.com",
+  "verywellmind.com", "webmd.com", "additudemag.com", "add.org", "psychologytoday.com",
+  "mayoclinic.org", "healthline.com", "clevelandclinic.org", "nih.gov",
 ]);
 
 /** 弱竞争 UGC / 社媒 / 论坛平台 */
@@ -69,6 +80,8 @@ const GIANT_SITES = new Set([
   "paperlesspost.com", "tenorshare.ai", "hitpaw.com", "makeviral.ai", "godofprompt.ai",
   "vevo.com", "sejda.com", "pdfcandy.com", "sodapdf.com", "barcodesinc.com",
   "tec-it.com", "k5learning.com", "math-drills.com", "education.com", "liveworksheets.com",
+  "pantone.com", "usatoday.com", "barbie.com", "mattel.com", "target.com", "walmart.com",
+  "goodhousekeeping.com", "harrypotter.com", "wizardingworld.com", "nike.com", "yelp.com",
   "google.com", "openai.com", "chatgpt.com", "anthropic.com", "claude.ai",
   "microsoft.com", "apple.com", "amazon.com", "github.com", "huggingface.co",
   "wikipedia.org", "wikihow.com", "forbes.com", "techradar.com", "theverge.com",
@@ -120,19 +133,25 @@ function isDedicatedToolSite(site, keyword, isHomepage) {
   return false;
 }
 
-/** 计算 SERP 列表与关键词的相关度，防止 Yahoo/Bing 回退时搜偏成词典/单词结果 */
+/**
+ * 计算 SERP 列表与关键词的相关度，专门识破 Bing 无 Cookie 反爬「只搜第一个词」毒丸
+ * 实测：搜 "add birthday hat to photo" / "convert 2d image to 3d" / "my year with chatgpt prompt" 时，
+ * Bing 会静默返回仅匹配第 1 个单词（add/convert/my）的结果，后续 2..N 词命中数为 0。
+ */
 function measureSerpRelevance(urls, keyword) {
-  const tokens = asciiFold(keyword)
+  const allTokens = asciiFold(keyword)
     .toLowerCase()
     .replace(/[^a-z0-9\s]+/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length >= 3 && !new Set(["the", "for", "and", "with", "free", "online"]).has(t));
+    .filter((t) => t.length >= 2 && !new Set(["the", "for", "and", "with", "to", "in", "of", "on", "at", "a", "an", "is", "your", "my"]).has(t));
 
-  if (!urls.length) return { relevantRatio: 0, dictNoiseCount: 0, offTopic: true };
+  if (!urls.length) return { relevantRatio: 0, dictNoiseCount: 0, firstWordPoison: false, offTopic: true };
 
   let dictNoiseCount = 0;
   let matchedUrls = 0;
+  let nonFirstHits = 0;
   const checkSlice = urls.slice(0, 10);
+  const tailTokens = allTokens.slice(1).filter((t) => t.length >= 2 && !new Set(["free", "online"]).has(t));
 
   for (const raw of checkSlice) {
     let u;
@@ -143,14 +162,19 @@ function measureSerpRelevance(urls, keyword) {
       continue;
     }
     const hay = asciiFold(`${u.hostname} ${decodeURIComponent(u.pathname || "")}`).toLowerCase();
-    const hitCount = tokens.filter((t) => hay.includes(t)).length;
-    const need = tokens.length >= 3 ? 2 : 1;
-    if (hitCount >= need || WEAK_UGC_SITES.has(site)) matchedUrls++;
+    const hitCount = allTokens.filter((t) => hay.includes(t)).length;
+    const hitTail = tailTokens.some((t) => hay.includes(t));
+    if (hitTail) nonFirstHits++;
+    const need = allTokens.length >= 3 ? 2 : 1;
+    if (hitCount >= need) matchedUrls++;
   }
 
   const relevantRatio = checkSlice.length ? matchedUrls / checkSlice.length : 0;
-  const offTopic = dictNoiseCount >= 2 || (tokens.length >= 2 && matchedUrls === 0);
-  return { relevantRatio: Number(relevantRatio.toFixed(2)), dictNoiseCount, offTopic };
+  // 多词查询（至少 2 个有效词）若前 10 条结果里对第 2..N 个词的命中为 0，极大概率是 Bing 首词截断毒丸！
+  const firstWordPoison = tailTokens.length >= 1 && nonFirstHits === 0;
+  const tooSparse = checkSlice.length <= 2 && matchedUrls === 0;
+  const offTopic = dictNoiseCount >= 2 || firstWordPoison || tooSparse || (allTokens.length >= 2 && matchedUrls === 0);
+  return { relevantRatio: Number(relevantRatio.toFixed(2)), dictNoiseCount, firstWordPoison, offTopic };
 }
 
 /** 自动归类到四大工具站赛道 */
@@ -212,14 +236,15 @@ export function buildClusterKey(item) {
   const kw = asciiFold(item.keyword || "").toLowerCase();
   const sum = String(item.summary || "").toLowerCase();
 
-  // 特殊高频跨语同梗识别（如越南/韩国灵兽合影、2027新年祝福、1980s复古照片、动漫对战等）
+  // 特殊高频跨语同梗识别（如越南/韩国灵兽合影、哈利波特分院帽测试、2027新年祝福、1980s复古照片、动漫对战等）
   if (/(linh\s*(thu|vat)|con\s*vat)/.test(kw) || /灵兽|代表动物/.test(sum)) return "cluster:vn-spirit-animal";
+  if (/(harry\s*potter|pottermore).*(house|sorting|quiz)/.test(kw)) return "cluster:harry-potter-house-quiz";
   if (/(1980s|80s).*(photo|prompt)/.test(kw)) return "cluster:80s-ai-photo-prompt";
   if (/ai\s*anime\s*fight/.test(kw)) return "cluster:ai-anime-fight";
   if (/obsession\s*trend/.test(kw)) return "cluster:viral-obsession-trend";
   if (/charlie\s*brown.*dance/.test(kw)) return "cluster:charlie-brown-dance";
   if (/((2027.*new\s*year|new\s*year.*2027).*wish|wish.*2027)/.test(kw)) return "cluster:2027-new-year-wishes";
-  if (/(happy\s*2027\s*new\s*year|2027\s*happy\s*new\s*year|new\s*year\s*2027)/.test(kw)) return "cluster:happy-2027-new-year";
+  if (/(happy\s*2027\s*new\s*year|2027\s*happy\s*new\s*year|new\s*year\s*2027$|new\s*year\s*2027\s*countdown)/.test(kw)) return "cluster:happy-2027-new-year";
 
   // 通用词干归并：去除常见修饰词后排序拼键（至少 2 个核心词才归并）
   const genericMods = new Set(["ai", "free", "online", "generator", "maker", "video", "photo", "image", "prompt", "prompts", "trend", "make", "chatgpt", "tool", "app", "for", "with", "the", "a"]);
@@ -232,7 +257,7 @@ export function buildClusterKey(item) {
   return `exact:${item.normKey || slugOf(kw)}`;
 }
 
-/** 免费拉取 Google Autocomplete 下拉长尾词（建站直接当 H2 / FAQ） */
+/** 免费拉取 Google Autocomplete 下拉长尾词（带相关性过滤，剔除无关词义跑偏） */
 export async function fetchGoogleAutocomplete(keyword, maxCount = 7) {
   const q = String(keyword || "").trim();
   if (!q) return [];
@@ -245,10 +270,22 @@ export async function fetchGoogleAutocomplete(keyword, maxCount = 7) {
     if (!r.ok) return [];
     const data = await r.json();
     const list = Array.isArray(data?.[1]) ? data[1] : [];
-    const normSelf = q.toLowerCase();
+    const normSelf = asciiFold(q).toLowerCase();
+    const coreTokens = extractContentTokens(q);
     return list
       .map((s) => String(s || "").trim())
-      .filter((s) => s && s.toLowerCase() !== normSelf)
+      .filter((s) => {
+        if (!s) return false;
+        const low = asciiFold(s).toLowerCase();
+        if (low === normSelf) return false;
+        // 至少包含原词核心词根（多词查询需包含至少 2 个核心词，防止 pet -> pet cause meaning / board -> college board）
+        if (coreTokens.length >= 2) {
+          const hits = coreTokens.filter((t) => low.includes(t)).length;
+          return hits >= 2;
+        }
+        if (coreTokens.length === 1) return low.includes(coreTokens[0]);
+        return true;
+      })
       .slice(0, maxCount);
   } catch {
     return [];
@@ -261,17 +298,18 @@ async function checkExtraDomains(keyword) {
     .replace(/[^a-z0-9\s]+/g, " ")
     .split(/\s+/)
     .filter(Boolean);
-  if (!words.length) return { joinedCom: null, hyphenCom: null, dotAi: null, joinedComFree: null, hyphenComFree: null, dotAiFree: null };
+  if (!words.length) return { joinedCom: null, hyphenCom: null, dotAi: null, joinedComFree: null, hyphenComFree: null, dotAiFree: null, tooLongForEmd: false };
 
-  // 如果词超过 4 个单词，额外用前 3 个核心词作为简洁 .ai 候选
   const joined = words.join("");
-  const shortJoined = words.length > 4 ? words.slice(0, 3).join("") : joined;
-  const hyphen = words.length > 1 ? words.join("-") : "";
+  // 超过 26 个字符的超长长尾词（如 chatgptchristmasphotopromptsforcouples.com）根本不适合注册精确域名
+  const tooLongForEmd = joined.length > 26 || words.length > 4;
+  const hyphen = !tooLongForEmd && words.length > 1 ? words.join("-") : "";
 
   const out = {
-    joinedCom: joined.length >= 3 && joined.length <= 42 ? `${joined}.com` : null,
-    hyphenCom: hyphen && hyphen.length <= 45 ? `${hyphen}.com` : null,
-    dotAi: shortJoined.length >= 3 && shortJoined.length <= 36 ? `${shortJoined}.ai` : null,
+    tooLongForEmd,
+    joinedCom: !tooLongForEmd && joined.length >= 3 ? `${joined}.com` : null,
+    hyphenCom: hyphen && hyphen.length <= 30 ? `${hyphen}.com` : null,
+    dotAi: !tooLongForEmd && joined.length >= 3 ? `${joined}.ai` : null,
     joinedComFree: null,
     hyphenComFree: null,
     dotAiFree: null,
@@ -300,37 +338,48 @@ async function checkExtraDomains(keyword) {
   return out;
 }
 
+/** 可选正宗 Google SERP 通道（配置 SERPER_API_KEY 即启用，零搜偏） */
+async function fetchSerperUrls(keyword) {
+  const key = (process.env.SERPER_API_KEY || "").trim();
+  if (!key) return null;
+  const r = await fetch("https://google.serper.dev/search", {
+    method: "POST",
+    headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ q: keyword, gl: "us", hl: "en", num: 12 }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!r.ok) throw new Error(`Serper HTTP ${r.status}`);
+  const j = await r.json();
+  return (j.organic || []).map((x) => x.link).filter(Boolean);
+}
+
 /**
- * 四赛道通用 SERP + 相关性抗跑偏校验 + 域名 RDAP 体检
+ * 四赛道通用 SERP + 首词毒丸防御 + 域名 RDAP 体检
  */
 export async function analyzeToolSerp(keyword, opts = {}) {
   const topN = opts.topN || 10;
   let urls = [];
   let serpError = null;
+  let serpProvider = "free";
   let queryUsed = keyword;
 
   try {
-    urls = await fetchSerpTopUrls(keyword, { timeoutMs: 16000 });
+    const serperUrls = await fetchSerperUrls(keyword);
+    if (serperUrls && serperUrls.length) {
+      urls = serperUrls;
+      serpProvider = "serper_google";
+    } else {
+      urls = await fetchSerpTopUrls(keyword, { timeoutMs: 16000 });
+    }
   } catch (e) {
     serpError = e.message;
   }
 
-  let rel = measureSerpRelevance(urls, keyword);
-  // 若多词查询结果严重跑偏（如搜出一堆词典/政府门户），自动改用精确引号重查一次
-  if (!serpError && rel.offTopic && /\s/.test(keyword.trim())) {
-    try {
-      await sleep(700);
-      const exactQuery = `"${keyword.trim()}"`;
-      const retryUrls = await fetchSerpTopUrls(exactQuery, { timeoutMs: 16000 });
-      const retryRel = measureSerpRelevance(retryUrls, keyword);
-      if (retryUrls.length >= 2 && (!retryRel.offTopic || retryRel.relevantRatio > rel.relevantRatio)) {
-        urls = retryUrls;
-        rel = retryRel;
-        queryUsed = exactQuery;
-      }
-    } catch { /* 保留原结果并打 offTopic 标记 */ }
-  }
+  let rel = serpProvider === "serper_google"
+    ? { relevantRatio: 1, dictNoiseCount: 0, firstWordPoison: false, offTopic: false }
+    : measureSerpRelevance(urls, keyword);
 
+  const kwLower = asciiFold(keyword).toLowerCase();
   const seenSites = new Set();
   const topResults = [];
   const weakUgcHosts = [];
@@ -339,51 +388,66 @@ export async function analyzeToolSerp(keyword, opts = {}) {
   const otherHosts = [];
   let homepageCount = 0;
 
-  for (const rawUrl of urls) {
-    const cleaned = cleanUrl(rawUrl);
-    let u;
-    try { u = new URL(cleaned); } catch { continue; }
-    const site = siteOf(u.hostname);
-    if (!site || seenSites.has(site)) continue;
-    // 剔除明显的词典/政府跑偏噪音（不误记为有效竞争或空位）
-    if (IRRELEVANT_NOISE_SITES.has(site) || /\.gov$|\.mil$/.test(site)) continue;
-    seenSites.add(site);
+  // 🛑 如果触发 Bing 首词截断毒丸或搜偏，彻底清空垃圾 URL，不展示也不喂给 AI！
+  if (!serpError && !rel.offTopic) {
+    for (const rawUrl of urls) {
+      const cleaned = cleanUrl(rawUrl);
+      let u;
+      try { u = new URL(cleaned); } catch { continue; }
+      const site = siteOf(u.hostname);
+      if (!site || seenSites.has(site)) continue;
+      if (IRRELEVANT_NOISE_SITES.has(site) || /\.gov$|\.mil$/.test(site)) continue;
+      seenSites.add(site);
 
-    const isHomepage = !u.pathname || u.pathname === "/" || /^\/[a-z]{2}(?:-[a-z]{2})?\/?$/i.test(u.pathname);
-    if (isHomepage) homepageCount++;
+      const isHomepage = !u.pathname || u.pathname === "/" || /^\/[a-z]{2}(?:-[a-z]{2})?\/?$/i.test(u.pathname);
+      if (isHomepage) homepageCount++;
 
-    let bucket = "other";
-    if (WEAK_UGC_SITES.has(site)) {
-      bucket = "weak_ugc";
-      weakUgcHosts.push(site);
-    } else if (GIANT_SITES.has(site)) {
-      bucket = "giant";
-      giantHosts.push(site);
-    } else if (isDedicatedToolSite(site, keyword, isHomepage)) {
-      bucket = "dedicated";
-      dedicatedHosts.push(site);
-    } else {
-      otherHosts.push(site);
+      // 如果关键词本身包含该社媒名（例如 instagram wrapped prompt 的 instagram.com），不算“弱竞争 UGC”，按平台官方大厂计
+      const siteBrand = site.split(".")[0];
+      const isSelfPlatform = WEAK_UGC_SITES.has(site) && siteBrand.length >= 4 && kwLower.includes(siteBrand);
+
+      let bucket = "other";
+      if (WEAK_UGC_SITES.has(site) && !isSelfPlatform) {
+        bucket = "weak_ugc";
+        weakUgcHosts.push(site);
+      } else if (GIANT_SITES.has(site) || isSelfPlatform) {
+        bucket = "giant";
+        giantHosts.push(site);
+      } else if (isDedicatedToolSite(site, keyword, isHomepage)) {
+        bucket = "dedicated";
+        dedicatedHosts.push(site);
+      } else {
+        otherHosts.push(site);
+      }
+
+      topResults.push({ site, url: cleaned, isHomepage, bucket });
+      if (topResults.length >= topN) break;
     }
-
-    topResults.push({ site, url: cleaned, isHomepage, bucket });
-    if (topResults.length >= topN) break;
   }
 
   const extraDomain = await checkExtraDomains(keyword);
-  const baseDomain = opts.checkCerts
+  const baseDomain = opts.checkCerts && !extraDomain.tooLongForEmd
     ? await checkDomainSignals(asciiFold(keyword), { checkCerts: true })
     : { slug: slugOf(keyword), dotComFree: extraDomain.joinedComFree, newCerts: [] };
 
-  const serpOk = !serpError && topResults.length > 0 && !rel.offTopic;
+  const serpOk = !serpError && !rel.offTopic && topResults.length >= 2;
+  const errMsg = serpError
+    ? serpError
+    : rel.firstWordPoison
+      ? "免费搜索引擎截断多词查询（已自动拦截防误判），请点下方 Google SERP 链接人工核验"
+      : rel.offTopic || topResults.length < 2
+        ? "免费 SERP 有效结果不足或疑似搜偏，请点下方 Google SERP 链接人工核验"
+        : null;
 
   return {
     at: iso(),
+    provider: serpProvider,
     query: queryUsed,
     ok: serpOk,
-    offTopic: rel.offTopic,
+    offTopic: !serpOk,
+    firstWordPoison: Boolean(rel.firstWordPoison),
     relevantRatio: rel.relevantRatio,
-    error: serpError || (rel.offTopic ? "SERP 疑似搜偏（已防误判，请点 Google 链接人工复核）" : null),
+    error: errMsg,
     totalSites: topResults.length,
     weakUgcCount: weakUgcHosts.length,
     weakUgcHosts,
@@ -396,6 +460,7 @@ export async function analyzeToolSerp(keyword, opts = {}) {
     top5: topResults.slice(0, 5),
     domain: {
       slug: baseDomain.slug,
+      tooLongForEmd: extraDomain.tooLongForEmd,
       joinedCom: extraDomain.joinedCom,
       dotComFree: extraDomain.joinedComFree ?? baseDomain.dotComFree,
       hyphenCom: extraDomain.hyphenCom,
@@ -540,13 +605,15 @@ function buildResult(tier, track, shortLived, reasons, warnings, item, serp, tre
 
   const angles = [];
   if (track.id === "ai_play_prompt") {
-    angles.push("避开纯文字 Prompt 撞车：优先做纯前端可交互小工具/示例对比页，或叠加西/葡/日/德多语言页");
+    angles.push("避开纯文字 Prompt 撞车：优先做可交互示例页/模板生成器，或叠加西/葡/日/德多语言页");
   } else if (track.id === "model_ecosystem") {
     angles.push("避开品牌主词硬刚：主攻 pricing calculator / prompt templates / free alternative / vs 对比长尾");
   } else if (track.id === "game_tool") {
     angles.push("避开泛攻略站：优先做交互式计算器 / Codes 实时追踪 / Build 生成器等强停留工具页");
+  } else if (/\b(3d|synthid|watermark|face|video|voice|enhance|upscale)\b/i.test(String(item.keyword || ""))) {
+    angles.push("AI 能力型工具：先上教程/效果对比+外部工具联盟测流量，GSC 起量后再接按量 API + Credits 付费");
   } else {
-    angles.push("纯浏览器本地计算（零 API 成本、免登录秒用）+ 配套 FAQ 承接长尾词吃 AdSense");
+    angles.push("轻量化免登录在线工具（优先浏览器本地处理、零 API 成本）+ 配套 FAQ 承接长尾词吃 AdSense");
   }
   if ((serp?.weakUgcCount || 0) >= 2) {
     angles.push("前排大量社媒/论坛讨论，页面首屏直接放「一键在线体验/模板复制」可快速压过纯讨论帖");

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M12 44 L26 30 L36 36 L52 18' fill='none' stroke='%2334d399' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='18' r='4' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <title>新词工具站机会校验台 — Trend Verify Radar</title>
   <style>
     :root {
@@ -28,6 +29,10 @@
       --purple-bg: #f5f3ff;
       --purple-fg: #6d28d9;
       --purple-bd: #ddd6fe;
+      --orange-bg: #fff7ed;
+      --orange-fg: #c2410c;
+      --orange-bd: #fed7aa;
+      --spark-term: #3b82f6;
       --accent: #0f172a;
       --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
     }
@@ -54,6 +59,10 @@
       --purple-bg: #221345;
       --purple-fg: #a78bfa;
       --purple-bd: #4c1d95;
+      --orange-bg: #361c08;
+      --orange-fg: #fb923c;
+      --orange-bd: #9a3412;
+      --spark-term: #60a5fa;
       --accent: #38bdf8;
       --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     }
@@ -109,8 +118,24 @@
 
     .filters {
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-      padding: 14px; margin-bottom: 18px; box-shadow: var(--shadow);
+      padding: 14px; margin-bottom: 14px; box-shadow: var(--shadow);
       display: flex; flex-direction: column; gap: 10px;
+    }
+    .mobile-filter-bar {
+      display: none; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .result-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 12.5px; color: var(--text-faint); margin-bottom: 12px; padding: 0 2px;
+    }
+    @media (max-width: 640px) {
+      .mobile-filter-bar { display: flex; }
+      .filters.mobile-collapsed .filter-collapsible { display: none; }
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .kpi { padding: 8px 10px; }
+      .kpi .num { font-size: 19px; }
+      .kpi .label { font-size: 11px; }
     }
     .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .filter-label { font-size: 12px; font-weight: 700; color: var(--text-faint); min-width: 56px; }
@@ -168,12 +193,13 @@
     .badge {
       font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
       border: 1px solid var(--border); background: var(--surface-soft); color: var(--text-muted);
+      max-width: 100%; overflow-wrap: anywhere;
     }
     .badge.track { background: var(--purple-bg); color: var(--purple-fg); border-color: var(--purple-bd); }
     .badge.src { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--blue-bd); }
     .badge.free { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); cursor: pointer; }
     .badge.taken { color: var(--text-faint); }
-    .badge.dual { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .badge.dual { background: var(--orange-bg); color: var(--orange-fg); border-color: var(--orange-bd); }
 
     .summary { font-size: 13.5px; color: var(--text-muted); margin: 0; }
 
@@ -201,9 +227,10 @@
     .ai-k { font-weight: 700; color: var(--text); white-space: nowrap; font-size: 12px; }
     .ai-v { color: var(--text-muted); word-break: break-word; }
     .code-copy {
+      display: inline-block; max-width: 100%; overflow-wrap: anywhere; vertical-align: middle;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 12px; background: var(--surface); border: 1px solid var(--border);
-      padding: 1px 6px; border-radius: 5px; cursor: pointer; color: var(--text);
+      padding: 2px 7px; border-radius: 5px; cursor: pointer; color: var(--text);
     }
     .code-copy:hover { border-color: var(--accent); }
 
@@ -268,7 +295,12 @@
 
     <section class="kpi-grid" id="kpiGrid"></section>
 
-    <section class="filters">
+    <div class="mobile-filter-bar">
+      <button class="btn" id="btnMobileFilter">🎛️ 展开筛选与排序</button>
+      <span id="mobileSummary" style="font-size:12px;color:var(--text-faint);"></span>
+    </div>
+
+    <section class="filters mobile-collapsed" id="filtersBox">
       <div class="filter-row" style="font-size:12px;color:var(--text-faint);">
         📐 <strong>透明硬评级（无黑盒凑分）</strong>：🟢 强验证 = 30d Trends 有量(≥0.05×) + 专站≤1 + 大厂≤3 ｜ 🔵 早期信号 = 竞争空但美区 30d 暂未出曲线 ｜ 🟡 竞争已起/需复核 ｜ 🔴 跳过
       </div>
@@ -281,7 +313,7 @@
         <button class="chip" data-group="light" data-val="skip">🔴 已跳过</button>
         <button class="chip" data-group="light" data-val="all">全部</button>
       </div>
-      <div class="filter-row">
+      <div class="filter-row filter-collapsible">
         <span class="filter-label">赛道</span>
         <button class="chip active" data-group="track" data-val="all">全部赛道</button>
         <button class="chip" data-group="track" data-val="frontend_tool">⚡ 纯前端免费小工具</button>
@@ -289,7 +321,7 @@
         <button class="chip" data-group="track" data-val="model_ecosystem">🤖 新模型/软件衍生</button>
         <button class="chip" data-group="track" data-val="game_tool">🎮 游戏工具/攻略</button>
       </div>
-      <div class="filter-row">
+      <div class="filter-row filter-collapsible">
         <span class="filter-label">来源</span>
         <button class="chip active" data-group="source" data-val="all">全部来源</button>
         <button class="chip" data-group="source" data-val="tool_sitemap">🛠️ 13 大工具站 Sitemap</button>
@@ -297,7 +329,7 @@
         <button class="chip" data-group="source" data-val="trend_delivery_tier1">🔥 trend.delivery 第一梯队</button>
         <button class="chip" data-group="source" data-val="media_io_new">🎬 Media.io 新增</button>
       </div>
-      <div class="filter-row">
+      <div class="filter-row filter-collapsible">
         <span class="filter-label">筛选</span>
         <input class="search-input" id="searchInput" type="search" placeholder="搜索关键词 / 背景 / 长尾词 / 域名 / 占位网站..." />
         <select class="select-input" id="daysSelect">
@@ -318,6 +350,11 @@
         <button class="chip active" id="toggleHideIgnored">隐藏已忽略</button>
       </div>
     </section>
+
+    <div class="result-bar">
+      <span id="resultCount">正在计算筛选结果...</span>
+      <button class="btn" id="btnResetFilters" style="padding:3px 9px;font-size:11.5px;">↺ 重置筛选</button>
+    </div>
 
     <main class="cards" id="cards"></main>
   </div>
@@ -368,8 +405,9 @@
         timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false
       }).format(d) + " 北京时间";
     }
-    function copyText(text, label = "已复制") {
-      navigator.clipboard?.writeText(text).then(() => toast(`${label}: ${text}`)).catch(() => toast("复制失败"));
+    function copyText(text, label = "已复制", shortPreview = null) {
+      const shown = shortPreview || (String(text).length > 48 ? String(text).slice(0, 48) + "…" : text);
+      navigator.clipboard?.writeText(text).then(() => toast(`${label}: ${shown}`)).catch(() => toast("复制失败"));
     }
 
     /** 沿用原项目 web/app.js 的双线对比折线图（蓝色实线=目标词近30天，橙色虚线=GPTs×0.1基准） */
@@ -394,7 +432,7 @@
       return (
         `<svg class="spark2" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" title="蓝实线：该词近30天走势｜橙虚线：GPTs 基准线(×${rs})">` +
         `<path fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3 3" d="${pathOf(bb)}"/>` +
-        `<path fill="none" stroke="#3b82f6" stroke-width="1.8" d="${pathOf(t)}"/>` +
+        `<path fill="none" stroke="var(--spark-term)" stroke-width="1.8" d="${pathOf(t)}"/>` +
         `</svg>`
       );
     }
@@ -498,7 +536,7 @@
           const dDay = r.firstSeenDay || r.item?.day || "";
           if (dDay && dDay < cutoffDate) return false;
           if (state.onlyFreeDom && !(r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree)) return false;
-          if (state.onlyHasTrends && !(r.trends?.ok && Number(r.trends?.ratioPeak || 0) > 0)) return false;
+          if (state.onlyHasTrends && !(r.trends?.ok && Array.isArray(r.trends?.series) && r.trends.series.length > 1 && Number(r.trends?.ratioPeak || 0) > 0)) return false;
 
           const mark = state.marks[r.item?.normKey] || "";
           if (state.onlyStar && mark !== "star") return false;
@@ -507,6 +545,7 @@
           if (q) {
             const hay = [
               r.item?.keyword, r.item?.summary, r.eval?.track?.label, r.eval?.objectiveTag,
+              r.serp?.domain?.joinedCom, r.serp?.domain?.hyphenCom, r.serp?.domain?.dotAi,
               r.ai?.verdict, r.ai?.mvp, r.ai?.seoTitle,
               ...(r.longtails || []),
               ...(r.variants || []).map((v) => v.keyword),
@@ -559,26 +598,29 @@
           </div>
         `;
       }
+      const hasSeries = Array.isArray(t.series) && t.series.length > 1;
       const hasReal = Number(t.ratioPeak || 0) > 0;
       const pct = t.nzRatio != null ? Math.round(t.nzRatio * 100) : 0;
-      const slopeTag = t.slope > 0.1 ? "📈 近7天加速爬坡" : t.slope < -0.3 ? "📉 近期走低" : "➡️ 平稳";
-      const svg = hasReal && Array.isArray(t.series) && t.series.length > 1
-        ? sparkCompareSvg(t.series, t.baseSeries, t.refScale || 0.1)
-        : "";
+      const slopeTag = t.slope > 0.1 ? "📈 近7天爬坡" : t.slope < -0.3 ? "📉 近期走低" : "➡️ 平稳";
+      const svg = hasReal && hasSeries ? sparkCompareSvg(t.series, t.baseSeries, t.refScale || 0.1) : "";
+      const safeAvg = t.ratioAvg != null ? t.ratioAvg : t.ratioPeak;
+      const safePeak = Math.max(Number(t.ratioPeak || 0), Number(safeAvg || 0));
 
       return `
         <div class="trends-box">
           <div class="trends-meta">
             <div class="trends-title">
-              📊 近 30 天 vs GPTs：
+              <span>📊 近 30 天 vs GPTs：</span>
               ${hasReal
-                ? `<strong>均值 ${esc(t.ratioAvg)}× · 峰值 ${esc(t.ratioPeak)}×</strong> <span>${slopeTag}</span>`
-                : `<span>美区 30d 未出曲线</span>`}
+                ? `<strong>日均 ${esc(safeAvg)}× · 最高 ${esc(safePeak)}×</strong> <span style="white-space:nowrap">${slopeTag}</span>`
+                : `<span>美区近 30 天未出曲线</span>`}
             </div>
             <div class="trends-sub">
-              ${hasReal
-                ? `活跃天数 ${t.nz ?? 0}/${t.len ?? 30}（${pct}%） · <span class="legend-dot" style="background:#3b82f6"></span>该词 <span class="legend-dot" style="background:#f59e0b"></span>GPTs(×0.1)`
-                : `极早期、小语种或偏社媒站内爆梗（0× 不代表无流量，建议点右侧查全球/原语区）`}
+              ${hasReal && hasSeries
+                ? `<span style="white-space:nowrap">活跃 ${t.nz ?? 0}/${t.len ?? t.series.length} 天（${pct}%）</span> · <span style="white-space:nowrap"><span class="legend-dot" style="background:var(--spark-term)"></span>该词</span> <span style="white-space:nowrap"><span class="legend-dot" style="background:#f59e0b"></span>GPTs(×0.1)</span>`
+                : hasReal
+                  ? `旧缓存数据（下次刷新自动补全 30 天折线图）`
+                  : `极早期、小语种或偏社媒内热（建议点右侧查全球/原语区）`}
             </div>
           </div>
           <div class="trends-chart-wrap">
@@ -591,9 +633,14 @@
 
     function renderCards() {
       const list = getFiltered();
+      const total = (state.data?.records || []).length;
+      const rcEl = document.getElementById("resultCount");
+      if (rcEl) rcEl.textContent = `当前显示 ${list.length} / 共 ${total} 组标的`;
+      const msEl = document.getElementById("mobileSummary");
+      if (msEl) msEl.textContent = `显示 ${list.length}/${total} 组`;
       const el = document.getElementById("cards");
       if (!list.length) {
-        el.innerHTML = `<div class="empty" style="grid-column:1/-1">当前筛选条件下暂无标的，可放宽赛道 / 来源 / 评级或时间范围查看。</div>`;
+        el.innerHTML = `<div class="empty" style="grid-column:1/-1">当前筛选条件下暂无标的，可点击上方「↺ 重置筛选」或放宽条件查看。</div>`;
         return;
       }
 
@@ -664,16 +711,15 @@
             <div class="serp-line">
               <strong>SERP 前10：</strong>
               ${s.ok
-                ? `<span>专站 ${s.dedicatedCount} · 大厂 ${s.giantCount} · UGC ${s.weakUgcCount}</span>`
-                : `<span style="color:var(--yellow-fg)">⚠️ 搜偏/待人工复核</span>`}
-              ${serpPills}
+                ? `<span>专站 ${s.dedicatedCount} · 大厂 ${s.giantCount} · UGC ${s.weakUgcCount}</span>${serpPills}`
+                : `<span style="color:var(--yellow-fg)">⚠️ 搜偏/待人工复核（已屏蔽无关结果，请点下方 Google SERP 核验）</span>`}
             </div>
 
             ${longtails.length ? `
               <div class="lt-box">
                 <strong>🔍 Google 下拉长尾（点按复制）：</strong>
                 ${longtails.map((lt) => `<span class="lt-pill" onclick="copyText('${esc(lt)}','已复制长尾词')">${esc(lt)}</span>`).join("")}
-                <button class="lt-pill" onclick="copyText('${esc(longtails.join(", "))}','已复制全部长尾词')">📋 全部复制</button>
+                <button class="lt-pill" onclick="copyText('${esc(longtails.join(", "))}','已复制','${longtails.length} 个长尾词')">📋 全部复制 (${longtails.length})</button>
               </div>
             ` : ""}
 
@@ -745,6 +791,27 @@
       document.getElementById("btnTheme").addEventListener("click", () => {
         const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
         applyTheme(cur);
+      });
+      document.getElementById("btnMobileFilter")?.addEventListener("click", (e) => {
+        const box = document.getElementById("filtersBox");
+        const collapsed = box.classList.toggle("mobile-collapsed");
+        e.currentTarget.textContent = collapsed ? "🎛️ 展开筛选与排序" : "🎛️ 收起筛选";
+      });
+      document.getElementById("btnResetFilters")?.addEventListener("click", () => {
+        state.light = "actionable"; state.track = "all"; state.source = "all";
+        state.days = 14; state.sort = "newest"; state.q = "";
+        state.onlyFreeDom = false; state.onlyHasTrends = false; state.onlyStar = false; state.hideIgnored = true;
+        document.getElementById("searchInput").value = "";
+        document.getElementById("daysSelect").value = "14";
+        document.getElementById("sortSelect").value = "newest";
+        document.querySelectorAll(".chip[data-group]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.val === state[b.dataset.group]);
+        });
+        document.getElementById("toggleFreeDom").classList.remove("active");
+        document.getElementById("toggleHasTrends").classList.remove("active");
+        document.getElementById("toggleStar").classList.remove("active");
+        document.getElementById("toggleHideIgnored").classList.add("active");
+        renderCards();
       });
     }
 

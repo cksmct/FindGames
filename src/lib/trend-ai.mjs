@@ -35,11 +35,11 @@ const SYSTEM_PROMPT = `你是一位资深出海 SEO 独立开发者与微型工�
    - "model_ecosystem"（具体新模型/新软件的衍生需求，如定价计算、替代品、对比、教程）
    - "game_tool"（游戏工具、兑换码、计算器、攻略站）
 2. siteType 只能是："母站子页"、"独立新站"、"暂缓观察"。
-   - 节日/社媒短周期爆梗（活 1~4 周）必须选 "母站子页"（靠老域名当天收录吃流量）；
-   - 有 3 个月以上生命周期、专站<=1 且有精确域名机会的工具词才选 "独立新站"。
-3. differentiation（错位切入点）：明确说怎么避开 trend.delivery 原作者（偏纯文字提示词）或大厂内页，例如做纯前端交互、做西/葡/日/德多语言蓝海、切二级长尾词。
-4. mvp：24 小时内能上线的最小可行功能（简明具体，25~60 字）。
-5. seoTitle：30~58 字符的自然英文 SEO Title（含核心词，不堆砌；必须 100% 符合 Google AdSense 安全规范，严禁出现任何色情、暴力、低俗或未成年不当词汇）。
+   - 严禁与客观档位冲突：凡是「🔵 早期信号（美区未出曲线）」、「🟡 竞争已起/需复核」、或节日/社媒短周期爆梗（活 1~4 周，含已过节日如2026圣诞），**必须选 "母站子页" 或 "暂缓观察"，严禁建议 "独立新站"**！
+   - 只有「🟢 强验证」且具 3 个月以上生命周期的非节日词才允许选 "独立新站"。
+3. differentiation（错位切入点）：明确说怎么避开原作者或大厂内页；严禁引用“与上一个词合并”等批次顺序语句（每张卡独立阅读）；若 SERP 标注未测通，严禁臆测或评论前5占位网站！
+4. mvp：24 小时内能上线的最小可行功能（简明具体，25~60 字；需符合真实技术可行性，不要把视频/3D/AI换脸说成纯前端无API）。
+5. seoTitle：30~58 字符的自然英文 SEO Title（含核心词，不堆砌；严禁出现过去年份如 2024/2025；必须 100% 符合 Google AdSense 安全规范，严禁色情/低俗/未成年不当词汇）。
 6. seoSlug：干净小写连字符英文 slug（不含域名和前导斜杠）。
 7. monetization：简短变现建议（如 "纯前端 AdSense" / "免费模板 + 外部AI工具联盟" / "免费试用2次 + Credits订阅"）。
 8. verdict：20~45 字的一针见血结论。
@@ -101,21 +101,27 @@ function parseAiCards(text, validKeys) {
 }
 
 function buildBatchUserPrompt(records) {
+  const todayBJ = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
   const lines = records.map((r, i) => {
     const it = r.item;
     const s = r.serp;
-    const top5 = (s?.top5 || []).map((x) => `${x.site}[${x.bucket}]`).join(", ");
+    const serpInfo = s?.ok
+      ? `专站=${s.dedicatedCount} 大厂=${s.giantCount} UGC=${s.weakUgcCount} | 前5=${(s.top5 || []).map((x) => `${x.site}[${x.bucket}]`).join(", ")}`
+      : `SERP未测通/疑似搜偏（严禁评论前5网站，仅基于关键词与背景分析）`;
+    const domInfo = s?.domain?.tooLongForEmd
+      ? "长尾词(不建议买精确域名)"
+      : `.com(${s?.domain?.dotComFree === true ? "可注" : s?.domain?.dotComFree === false ? "已注" : "?"}) .ai(${s?.domain?.dotAiFree === true ? "可注" : "已注/未知"})`;
     return [
-      `${i + 1}. normKey="${it.normKey}" | keyword="${it.keyword}"`,
+      `${i + 1}. normKey="${it.normKey}" | keyword="${it.keyword}" | 冒出日=${r.firstSeenDay || it.day}`,
       `   来源=${it.tier} | 背景=${it.summary || "无"}`,
-      `   客观档位=${r.eval.objectiveTag || r.eval.badge} | 专站=${s?.dedicatedCount ?? "?"} 大厂=${s?.giantCount ?? "?"} UGC=${s?.weakUgcCount ?? "?"} | 前5=${top5 || "无"}`,
-      `   域名=.com(${s?.domain?.dotComFree === true ? "可注" : s?.domain?.dotComFree === false ? "已注" : "?"}) .ai(${s?.domain?.dotAiFree === true ? "可注" : "已注/未知"}) | 30d Trends=${r.trends?.ok && r.trends.ratioPeak > 0 ? `均值${r.trends.ratioAvg}x/峰${r.trends.ratioPeak}x GPTs` : "美区未出曲线"}`,
+      `   客观档位=${r.eval.objectiveTag || r.eval.badge} | ${serpInfo}`,
+      `   域名=${domInfo} | 30d Trends=${r.trends?.ok && r.trends.ratioPeak > 0 ? `均值${r.trends.ratioAvg}x/峰${r.trends.ratioPeak}x GPTs` : "美区未出曲线"}`,
       it.toolIdea ? `   同行参考点子(需错位)=${it.toolIdea.slice(0, 120)}` : "",
     ]
       .filter(Boolean)
       .join("\n");
   });
-  return `请为以下 ${records.length} 个机会词生成错位建站决策卡 JSON：\n\n${lines.join("\n\n")}`;
+  return `当前北京时间：${todayBJ}（注意：已过去的节日不要当成萌芽期，严禁在 SEO Title 中写过去年份）。\n请为以下 ${records.length} 个机会词生成独立可读的错位建站决策卡 JSON：\n\n${lines.join("\n\n")}`;
 }
 
 /**
@@ -226,13 +232,24 @@ export async function enrichWithAiDecisions(records, { outDir, force = false } =
   return stats;
 }
 
-function applyAiCard(record, card) {
+export function applyAiCard(record, card) {
   record.ai = card;
   if (card.trackId && card.trackLabel) {
     record.eval.track = { id: card.trackId, label: card.trackLabel };
   }
-  if (card.siteType) {
-    record.eval.siteStrategy = card.siteType;
+  // 🛑 站型硬约束：🔴跳过锁定放弃；只有「🟢强验证」且非短周期节日词才允许 AI 建议「独立新站」
+  if (record.eval.light === "skip") {
+    record.eval.siteStrategy = "放弃 / 仅作观察";
+  } else if (card.siteType) {
+    const canBeStandalone = record.eval.light === "verified" && !record.eval.shortLived && !record.serp?.domain?.tooLongForEmd;
+    if (card.siteType === "独立新站" && !canBeStandalone) {
+      record.eval.siteStrategy =
+        record.eval.light === "early"
+          ? "母站子页（早期信号未出曲线前，先发子页验证再考虑域名）"
+          : "母站子页（短周期/竞争已起，靠老域名快速收录）";
+    } else {
+      record.eval.siteStrategy = card.siteType;
+    }
   }
   if (card.differentiation) {
     record.eval.differentiationAngle = card.differentiation;

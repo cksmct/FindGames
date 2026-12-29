@@ -128,9 +128,13 @@ function extractAllHomeCards(html, day) {
     if (tierIdx < 0) continue;
     const tier = lines[tierIdx];
 
-    // 找关键词：跳过纯数字序号和 "哥飞新词"
-    const beforeTier = lines.slice(0, tierIdx).filter((l) => !/^\d+$/.test(l) && l !== "哥飞新词");
-    const keyword = beforeTier[0] || "";
+    // 找关键词：跳过纯数字序号和 "哥飞新词"，并剥离可能粘连在同一行尾部的 UI 标签
+    const beforeTier = lines
+      .slice(0, tierIdx)
+      .filter((l) => !/^\d+$/.test(l) && l !== "哥飞新词");
+    const keyword = String(beforeTier[0] || "")
+      .replace(/\s*(?:哥飞新词|第一梯队|第二梯队|第三梯队)\s*$/g, "")
+      .trim();
     if (!keyword || keyword.length < 2) continue;
 
     const afterTier = lines.slice(tierIdx + 1).filter((l) => l !== "→" && l !== "↗");
@@ -258,7 +262,9 @@ export function parseTrendDetailHtml(html, baseCard) {
     .replace(/<style[\s\S]*?<\/style>/gi, "");
 
   const h1Match = body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-  const keyword = (h1Match ? stripTags(h1Match[1]) : "") || baseCard?.keyword || "";
+  const keyword = ((h1Match ? stripTags(h1Match[1]) : "") || baseCard?.keyword || "")
+    .replace(/\s*(?:哥飞新词|第一梯队|第二梯队|第三梯队)\s*$/g, "")
+    .trim();
   if (!keyword) return baseCard || null;
 
   const webcafeUrl = body.match(/href="(https:\/\/new\.web\.cafe\/keywords\/[^"]+)"/i)?.[1] || null;
