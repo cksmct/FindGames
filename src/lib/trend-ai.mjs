@@ -14,7 +14,7 @@ const PROVIDERS = [
   { name: "deepseek", env: "DEEPSEEK_API_KEY", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
   { name: "deepseek", env: "JUDGE_API_KEY", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
   { name: "openai", env: "OPENAI_API_KEY", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
-  { name: "gemini", env: "GEMINI_API_KEY", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+  { name: "gemini", env: "GEMINI_API_KEY", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.5-flash-lite" },
 ];
 
 const TRACK_LABELS = {
@@ -152,7 +152,7 @@ export async function enrichWithAiDecisions(records, { outDir, force = false } =
   const provider = resolveAiProvider();
   if (!provider) {
     stats.mode = "no-key";
-    log("dim", `  DeepSeek 决策卡未配置密钥（未发现 DEEPSEEK_API_KEY / JUDGE_API_KEY），沿用规则决策卡（已复用缓存 ${stats.cached} 条）`);
+    log("dim", `  AI 决策卡未配置密钥（未发现 GEMINI_API_KEY / DEEPSEEK_API_KEY），沿用规则决策卡（已复用缓存 ${stats.cached} 条）`);
     return stats;
   }
 
@@ -161,7 +161,7 @@ export async function enrichWithAiDecisions(records, { outDir, force = false } =
   stats.mode = "active";
 
   if (!needAi.length) {
-    log("ok", `DeepSeek 决策卡：全部 ${stats.cached} 条命中缓存（0 Token 消耗）`);
+    log("ok", `${provider.provider} 决策卡：全部 ${stats.cached} 条命中缓存（0 Token 消耗）`);
     return stats;
   }
 
@@ -198,7 +198,7 @@ export async function enrichWithAiDecisions(records, { outDir, force = false } =
           const data = await resp.json();
           return data?.choices?.[0]?.message?.content || "";
         },
-        { retries: 1, base: 1500, label: `AI(${provider.model}) 批次 ${Math.floor(i / batchSize) + 1}` }
+        { retries: 2, base: 3000, label: `AI(${provider.model}) 批次 ${Math.floor(i / batchSize) + 1}` }
       );
 
       const cards = parseAiCards(content, validKeys);
@@ -213,7 +213,7 @@ export async function enrichWithAiDecisions(records, { outDir, force = false } =
       }
     } catch (e) {
       stats.error = e.message;
-      log("warn", `  DeepSeek 决策卡本批降级为规则模式：${e.message}`);
+      log("warn", `  ${provider.provider} 决策卡本批降级为规则模式：${e.message}`);
     }
   }
 
@@ -222,7 +222,7 @@ export async function enrichWithAiDecisions(records, { outDir, force = false } =
     if (v?.at && nowMs - Date.parse(v.at) > 45 * 86400_000) delete entries[k];
   }
   writeJson(cacheFile, { updatedAt: iso(), entries }, true);
-  log("ok", `DeepSeek 决策卡完成：新生成 ${stats.generated} 条 · 复用缓存 ${stats.cached} 条`);
+  log("ok", `${provider.provider} 决策卡完成：新生成 ${stats.generated} 条 · 复用缓存 ${stats.cached} 条`);
   return stats;
 }
 

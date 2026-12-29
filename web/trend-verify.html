@@ -558,12 +558,13 @@
         const aiMode = state.data.aiStats?.mode;
         const aiEl = document.getElementById("metaAi");
         if (aiMode === "active") {
-          aiEl.textContent = "🧠 DeepSeek AI 决策已启用 (" + (state.data.aiStats.model || "deepseek-chat") + ")";
+          const prov = (state.data.aiStats.provider || "AI").toUpperCase();
+          aiEl.textContent = `🧠 ${prov} 决策已启用 (${state.data.aiStats.model || ""})`;
         } else {
-          aiEl.textContent = "📐 当前为规则模式（未配 DeepSeek Key）";
+          aiEl.textContent = "📐 当前为规则模式（未配 AI Key）";
           const b = document.getElementById("aiHintBanner");
           b.style.display = "block";
-          b.innerHTML = "💡 提示：目前未检测到 <code>DEEPSEEK_API_KEY</code>，页面展示的是规则评级与错位模板。在本地 <code>.env</code> 或 GitHub 仓库 <strong>Settings → Secrets → Actions</strong> 中配置 <code>DEEPSEEK_API_KEY</code> 后，下次运行将自动解锁每张卡片的 AI 核心判断、英文 SEO Title 与 24h MVP 方案。";
+          b.innerHTML = "💡 提示：目前未检测到 <code>GEMINI_API_KEY</code> 或 <code>DEEPSEEK_API_KEY</code>，页面展示的是规则评级与错位模板。在本地 <code>.env</code> 或 GitHub 仓库 <strong>Settings → Secrets → Actions</strong> 中配置任意一个 Key 后，下次运行将自动解锁每张卡片的 AI 核心判断、英文 SEO Title 与 24h MVP 方案。";
         }
         renderKpis(state.data.records || []);
         renderCards();
