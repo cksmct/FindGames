@@ -75,6 +75,25 @@ function parsePct(str) {
   return m ? Number(m[1]) : null;
 }
 
+function parseBeijingTime(day, timeText) {
+  // 尝试解析 "12月28日 14:15" 或 "2026-12-28 14:15" 为 ISO UTC 字符串
+  const m = String(timeText || "").match(/(?:(\d{4})[-/年])?(\d{1,2})[-/月](\d{1,2})日?\s*(\d{1,2}):(\d{2})/);
+  if (m) {
+    const year = m[1] ? Number(m[1]) : Number(String(day || "2026").slice(0, 4)) || 2026;
+    const mon = String(Number(m[2])).padStart(2, "0");
+    const d = String(Number(m[3])).padStart(2, "0");
+    const hh = String(Number(m[4])).padStart(2, "0");
+    const mm = String(Number(m[5])).padStart(2, "0");
+    const parsed = new Date(`${year}-${mon}-${d}T${hh}:${mm}:00+08:00`);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) {
+    const parsed = new Date(`${day}T12:00:00+08:00`);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return new Date().toISOString();
+}
+
 /** 归一化关键词，用于跨天/跨源去重 */
 export function normalizeKeyword(kw) {
   return String(kw || "")
@@ -128,12 +147,16 @@ function extractAllHomeCards(html, day) {
     const growthPct = parsePct(growthText);
     const dirMatch = rawText.match(/(上升中|高位|回落中|已明显回落|新起量|未知)/);
     const direction = dirMatch ? dirMatch[1] : "未知";
+    const timeMatch = rawText.match(/(\d{1,2}月\d{1,2}日\s*\d{1,2}:\d{2})/);
+    const collectedAt = timeMatch ? timeMatch[1] : day;
+    const discoveredAt = parseBeijingTime(day, collectedAt);
 
     const uuid = href.split("/trends/")[1] || keyword;
     const isTier1 = tier === "第一梯队";
     cards.push({
       id: `td:${uuid}`,
       day,
+      discoveredAt,
       source: isTier1 ? "trend_delivery_tier1" : "trend_delivery_unfiltered",
       sources: [isTier1 ? "trend_delivery_tier1" : "trend_delivery_unfiltered"],
       tier,
@@ -141,7 +164,7 @@ function extractAllHomeCards(html, day) {
       summary,
       growthText,
       growthPct,
-      collectedAt: day,
+      collectedAt,
       direction,
       category,
       confidence: isTier1 ? 75 : tier === "第二梯队" ? 68 : 60,
@@ -204,6 +227,7 @@ function extractMediaIoItems(html, day) {
     items.push({
       id: `mediaio:${slug.toLowerCase()}`,
       day,
+      discoveredAt: parseBeijingTime(day, ""),
       source: "media_io_new",
       sources: ["media_io_new"],
       tier: "Media.io 新增",
@@ -265,6 +289,7 @@ export function parseTrendDetailHtml(html, baseCard) {
   const growthText = (growthLabelIdx > 0 ? lines[growthLabelIdx - 1] : "") || baseCard?.growthText || "—";
   const growthPct = parsePct(growthText);
   const collectedAt = findAfter("采集于", 2) || baseCard?.collectedAt || "";
+  const discoveredAt = parseBeijingTime(baseCard?.day, collectedAt) || baseCard?.discoveredAt;
   const directionRaw = lines.find((l) => l.startsWith("走势：") || l.startsWith("走势:")) || "";
   const direction = directionRaw.replace(/^走势[:：]\s*/, "").trim() || baseCard?.direction || "未知";
   const category = findAfter("分类：", 2) || findAfter("分类:", 2) || baseCard?.category || "未分类";
@@ -298,6 +323,7 @@ export function parseTrendDetailHtml(html, baseCard) {
     growthText,
     growthPct,
     collectedAt,
+    discoveredAt,
     direction,
     category,
     confidence,

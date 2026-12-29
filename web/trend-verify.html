@@ -141,20 +141,28 @@
       padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
       position: relative;
     }
-    .card.light-green { border-left: 4px solid var(--green-fg); }
-    .card.light-yellow { border-left: 4px solid var(--yellow-fg); }
-    .card.light-red { border-left: 4px solid var(--red-fg); opacity: 0.78; }
-    .card.is-done { opacity: 0.65; }
+    .card.light-verified { border-left: 4px solid var(--green-fg); }
+    .card.light-early { border-left: 4px solid var(--blue-fg); }
+    .card.light-contested { border-left: 4px solid var(--yellow-fg); }
+    .card.light-skip { border-left: 4px solid var(--red-fg); opacity: 0.72; }
+    .card.is-done { opacity: 0.6; }
 
     .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .kw-title { margin: 0; font-size: 17px; font-weight: 800; word-break: break-word; }
-    .score-box {
-      flex-shrink: 0; text-align: center; padding: 4px 10px; border-radius: 10px;
-      font-weight: 800; font-size: 15px; border: 1px solid transparent;
+    .kw-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .fresh-tag {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700;
+      color: var(--text-faint);
     }
-    .score-box.green { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); }
-    .score-box.yellow { background: var(--yellow-bg); color: var(--yellow-fg); border-color: var(--yellow-bd); }
-    .score-box.red { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-bd); }
+    .fresh-tag.is-today { color: var(--green-fg); }
+    .kw-title { margin: 0; font-size: 17px; font-weight: 800; word-break: break-word; }
+    .tier-box {
+      flex-shrink: 0; text-align: right; padding: 4px 10px; border-radius: 10px;
+      font-weight: 700; font-size: 12.5px; border: 1px solid transparent; white-space: nowrap;
+    }
+    .tier-box.verified { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); }
+    .tier-box.early { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--blue-bd); }
+    .tier-box.contested { background: var(--yellow-bg); color: var(--yellow-fg); border-color: var(--yellow-bd); }
+    .tier-box.skip { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-bd); }
 
     .badges { display: flex; flex-wrap: wrap; gap: 6px; }
     .badge {
@@ -261,12 +269,16 @@
     <section class="kpi-grid" id="kpiGrid"></section>
 
     <section class="filters">
+      <div class="filter-row" style="font-size:12px;color:var(--text-faint);">
+        📐 <strong>透明硬评级（无黑盒凑分）</strong>：🟢 强验证 = 30d Trends 有量(≥0.05×) + 专站≤1 + 大厂≤3 ｜ 🔵 早期信号 = 竞争空但美区 30d 暂未出曲线 ｜ 🟡 竞争已起/需复核 ｜ 🔴 跳过
+      </div>
       <div class="filter-row">
-        <span class="filter-label">评级</span>
-        <button class="chip active" data-group="light" data-val="actionable">可执行 (绿+黄)</button>
-        <button class="chip" data-group="light" data-val="green">🟢 仅绿灯</button>
-        <button class="chip" data-group="light" data-val="yellow">🟡 仅黄灯</button>
-        <button class="chip" data-group="light" data-val="red">🔴 红灯复盘</button>
+        <span class="filter-label">档位</span>
+        <button class="chip active" data-group="light" data-val="actionable">可执行 (🟢+🔵+🟡)</button>
+        <button class="chip" data-group="light" data-val="verified">🟢 仅强验证 (有量+空位)</button>
+        <button class="chip" data-group="light" data-val="early">🔵 仅早期信号 (未出量)</button>
+        <button class="chip" data-group="light" data-val="contested">🟡 竞争已起/需复核</button>
+        <button class="chip" data-group="light" data-val="skip">🔴 已跳过</button>
         <button class="chip" data-group="light" data-val="all">全部</button>
       </div>
       <div class="filter-row">
@@ -295,9 +307,9 @@
           <option value="1">仅今天</option>
         </select>
         <select class="select-input" id="sortSelect">
-          <option value="score">按综合分排序</option>
-          <option value="trends">按 30 天 Trends 热度排序</option>
-          <option value="day">按发现日期最新</option>
+          <option value="newest">最新冒出优先（默认）</option>
+          <option value="tier">🟢 强验证优先</option>
+          <option value="trends">📈 按 30d Trends 热度最高</option>
           <option value="ugc">按 UGC 弱竞争位最多</option>
         </select>
         <button class="chip" id="toggleFreeDom">只看 .com/.ai 可注</button>
@@ -321,7 +333,7 @@
       track: "all",
       source: "all",
       days: 14,
-      sort: "score",
+      sort: "newest",
       q: "",
       onlyFreeDom: false,
       onlyHasTrends: false,
@@ -423,21 +435,50 @@
       try { localStorage.setItem(LS_THEME, t); } catch {}
     }
 
+    function fmtFirstSeenBadge(r) {
+      const isoStr = r.firstSeenAt || r.item?.discoveredAt || r.verifiedAt || "";
+      const day = r.firstSeenDay || r.item?.day || "";
+      const bjToday = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+      const bjYest = new Date(Date.now() + 8 * 3600_000 - 86400_000).toISOString().slice(0, 10);
+
+      let hhmm = "";
+      if (isoStr) {
+        const d = new Date(isoStr);
+        if (!Number.isNaN(d.getTime())) {
+          hhmm = new Intl.DateTimeFormat("zh-CN", {
+            timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hour12: false
+          }).format(d);
+        }
+      }
+
+      if (day === bjToday) {
+        const diffH = isoStr ? Math.max(0, Math.round((Date.now() - Date.parse(isoStr)) / 3600_000)) : null;
+        const rel = diffH != null && diffH < 1 ? "刚刚冒出" : diffH != null && diffH <= 18 ? `${diffH}小时前冒出` : "今日冒出";
+        return { text: `🆕 ${rel}${hhmm ? " · 今日 " + hhmm : ""}`, isToday: true };
+      }
+      if (day === bjYest) {
+        return { text: `⏱️ 昨天冒出 · ${day.slice(5)}${hhmm ? " " + hhmm : ""}`, isToday: false };
+      }
+      const diffDays = day ? Math.max(1, Math.round((Date.parse(bjToday) - Date.parse(day)) / 86400_000)) : null;
+      return { text: `📅 ${diffDays ? diffDays + "天前冒出 · " : ""}${day}${hhmm ? " " + hhmm : ""}`, isToday: false };
+    }
+
     function renderKpis(records) {
-      const green = records.filter((r) => r.eval?.light === "green").length;
-      const yellow = records.filter((r) => r.eval?.light === "yellow").length;
-      const red = records.filter((r) => r.eval?.light === "red").length;
-      const toolTrack = records.filter((r) => r.eval?.track?.id === "frontend_tool" && r.eval?.light !== "red").length;
-      const toolSitemap = records.filter((r) => r.item?.source === "tool_sitemap" && r.eval?.light !== "red").length;
-      const unfiltered = records.filter((r) => r.item?.source === "trend_delivery_unfiltered" && r.eval?.light !== "red").length;
+      const verified = records.filter((r) => r.eval?.light === "verified").length;
+      const early = records.filter((r) => r.eval?.light === "early").length;
+      const contested = records.filter((r) => r.eval?.light === "contested").length;
+      const skip = records.filter((r) => r.eval?.light === "skip").length;
+      const toolTrack = records.filter((r) => r.eval?.track?.id === "frontend_tool" && r.eval?.light !== "skip").length;
+      const bjToday = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+      const todayNew = records.filter((r) => (r.firstSeenDay || r.item?.day) === bjToday && r.eval?.light !== "skip").length;
 
       document.getElementById("kpiGrid").innerHTML = [
-        { cls: "green", label: "🟢 绿灯立刻做", num: green },
-        { cls: "yellow", label: "🟡 黄灯母站测", num: yellow },
-        { cls: "red", label: "🔴 红灯已过滤", num: red },
+        { cls: "green", label: "🟢 强验证 (有量+空位)", num: verified },
+        { cls: "blue", label: "🔵 早期信号 (未出曲线)", num: early },
+        { cls: "yellow", label: "🟡 竞争已起 / 待复核", num: contested },
+        { cls: "red", label: "🔴 已跳过", num: skip },
+        { cls: "green", label: "🆕 今日新冒出", num: todayNew },
         { cls: "blue", label: "⚡ 纯前端工具机会", num: toolTrack },
-        { cls: "", label: "🛠️ 13大工具站线索", num: toolSitemap },
-        { cls: "blue", label: "💎 二/三梯队捞宝", num: unfiltered },
       ].map((k) => `<div class="kpi ${k.cls}"><div class="label">${k.label}</div><div class="num">${k.num}</div></div>`).join("");
     }
 
@@ -449,12 +490,13 @@
 
       return all
         .filter((r) => {
-          const light = r.eval?.light || "yellow";
-          if (state.light === "actionable" && light === "red") return false;
-          if (["green", "yellow", "red"].includes(state.light) && light !== state.light) return false;
+          const light = r.eval?.light || "contested";
+          if (state.light === "actionable" && light === "skip") return false;
+          if (["verified", "early", "contested", "skip"].includes(state.light) && light !== state.light) return false;
           if (state.track !== "all" && r.eval?.track?.id !== state.track) return false;
           if (state.source !== "all" && r.item?.source !== state.source) return false;
-          if (r.item?.day && r.item.day < cutoffDate) return false;
+          const dDay = r.firstSeenDay || r.item?.day || "";
+          if (dDay && dDay < cutoffDate) return false;
           if (state.onlyFreeDom && !(r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree)) return false;
           if (state.onlyHasTrends && !(r.trends?.ok && Number(r.trends?.ratioPeak || 0) > 0)) return false;
 
@@ -464,7 +506,7 @@
 
           if (q) {
             const hay = [
-              r.item?.keyword, r.item?.summary, r.eval?.track?.label,
+              r.item?.keyword, r.item?.summary, r.eval?.track?.label, r.eval?.objectiveTag,
               r.ai?.verdict, r.ai?.mvp, r.ai?.seoTitle,
               ...(r.longtails || []),
               ...(r.variants || []).map((v) => v.keyword),
@@ -475,18 +517,30 @@
           return true;
         })
         .sort((a, b) => {
-          if (state.sort === "trends") {
-            return (b.trends?.ratioPeak || 0) - (a.trends?.ratioPeak || 0) || (b.eval?.score || 0) - (a.eval?.score || 0);
+          const rankA = a.eval?.tierRank ?? 0;
+          const rankB = b.eval?.tierRank ?? 0;
+          const dayA = a.firstSeenDay || a.item?.day || "";
+          const dayB = b.firstSeenDay || b.item?.day || "";
+          const tsA = a.firstSeenAt || a.item?.discoveredAt || "";
+          const tsB = b.firstSeenAt || b.item?.discoveredAt || "";
+          const trA = a.trends?.ratioPeak || 0;
+          const trB = b.trends?.ratioPeak || 0;
+
+          if (state.sort === "tier") {
+            return rankB - rankA || trB - trA || String(dayB).localeCompare(String(dayA));
           }
-          if (state.sort === "day") {
-            const dc = String(b.item?.day || "").localeCompare(String(a.item?.day || ""));
-            if (dc !== 0) return dc;
-            return (b.eval?.score || 0) - (a.eval?.score || 0);
+          if (state.sort === "trends") {
+            return trB - trA || rankB - rankA || String(dayB).localeCompare(String(dayA));
           }
           if (state.sort === "ugc") {
-            return (b.serp?.weakUgcCount || 0) - (a.serp?.weakUgcCount || 0) || (b.eval?.score || 0) - (a.eval?.score || 0);
+            return (b.serp?.weakUgcCount || 0) - (a.serp?.weakUgcCount || 0) || rankB - rankA;
           }
-          return (b.eval?.score || 0) - (a.eval?.score || 0);
+          // newest（默认）：最新冒出日期倒序 → 同日内按客观四档 → 30d Trends → 精确冒出时间倒序
+          const dc = String(dayB).localeCompare(String(dayA));
+          if (dc !== 0) return dc;
+          if (rankB !== rankA) return rankB - rankA;
+          if (trB !== trA) return trB - trA;
+          return String(tsB).localeCompare(String(tsA));
         });
     }
 
@@ -549,8 +603,9 @@
         const s = r.serp || {};
         const ai = r.ai || null;
         const d = s.domain || {};
-        const light = ev.light || "yellow";
+        const light = ev.light || "contested";
         const mark = state.marks[it.normKey] || "";
+        const fresh = fmtFirstSeenBadge(r);
 
         const domBadges = [];
         if (d.joinedCom) {
@@ -576,8 +631,11 @@
         return `
           <article class="card light-${light} ${mark === "done" ? "is-done" : ""}">
             <div class="card-head">
-              <div><h2 class="kw-title">${esc(it.keyword)}</h2></div>
-              <div class="score-box ${light}">${ev.score ?? 0} 分</div>
+              <div class="kw-wrap">
+                <span class="fresh-tag ${fresh.isToday ? "is-today" : ""}">${esc(fresh.text)}</span>
+                <h2 class="kw-title">${esc(it.keyword)}</h2>
+              </div>
+              <div class="tier-box ${light}">${esc(ev.objectiveTag || ev.badge || "")}</div>
             </div>
 
             <div class="badges">

@@ -68,11 +68,13 @@ async function fetchToolSitemapCandidates(cfg, { outDir, ciState = false, maxLea
       const resCount = ts.resonanceCount || 1;
       const isBaseline = !!ts.isBaselineOnly;
       const day = String(lead.publishedAt || lead.firstSeenAt || recentBeijingDays(1)[0]).slice(0, 10);
+      const discoveredAt = lead.firstSeenAt || lead.publishedAt || iso();
 
       items.push({
         id: `ts:${ts.resKey || normKey}`,
         normKey,
         day,
+        discoveredAt,
         source: "tool_sitemap",
         sources: ["tool_sitemap"],
         dualSignal: resCount >= 2,
@@ -225,7 +227,18 @@ function selectFairBatch(toVerify, maxCheck) {
   return picked;
 }
 
-/** 对近 14 天标的执行近义同梗折叠（保留主卡 + variants 数组，避免越南灵兽等 4 张同梗刷屏） */
+/** 提取某条记录的首次冒出时间戳与北京时间日期（永久锁定，不随重复校验漂移） */
+function firstSeenOf(rec) {
+  const isoTs = rec?.firstSeenAt || rec?.item?.discoveredAt || rec?.verifiedAt || "";
+  let bjDay = rec?.item?.day || "";
+  if (!bjDay && isoTs) {
+    const ms = Date.parse(isoTs);
+    if (!Number.isNaN(ms)) bjDay = new Date(ms + 8 * 3600_000).toISOString().slice(0, 10);
+  }
+  return { isoTs, bjDay };
+}
+
+/** 对近 14 天标的执行近义同梗折叠，并按「最新冒出优先（同日内按客观四档 + 30d Trends）」排序 */
 function collapseSimilarRecords(records) {
   const groups = new Map();
   for (const r of records) {
@@ -237,24 +250,28 @@ function collapseSimilarRecords(records) {
 
   const out = [];
   for (const list of groups.values()) {
-    // 主卡选择优先级：绿灯 > 黄灯 > 红灯 → 有 AI 卡片 → 综合分最高 → 日期最新
-    const lightRank = { green: 2, yellow: 1, red: 0 };
+    // 簇内选主卡：客观档位更高 > 有 AI 卡 > 30d Trends 更高 > 最新冒出
     list.sort((a, b) => {
-      const lr = (lightRank[b.eval?.light] || 0) - (lightRank[a.eval?.light] || 0);
-      if (lr !== 0) return lr;
+      const tr = (b.eval?.tierRank ?? 0) - (a.eval?.tierRank ?? 0);
+      if (tr !== 0) return tr;
       const aiCmp = (b.ai ? 1 : 0) - (a.ai ? 1 : 0);
       if (aiCmp !== 0) return aiCmp;
-      const sc = (b.eval?.score || 0) - (a.eval?.score || 0);
-      if (sc !== 0) return sc;
-      return String(b.item?.day || "").localeCompare(String(a.item?.day || ""));
+      const tp = (b.trends?.ratioPeak || 0) - (a.trends?.ratioPeak || 0);
+      if (tp !== 0) return tp;
+      return String(firstSeenOf(b).isoTs).localeCompare(String(firstSeenOf(a).isoTs));
     });
 
     const primary = { ...list[0] };
+    // 取整簇最早一次冒出时间作为参考，同时保留主卡最新动态
+    const earliestIso = list.map((x) => firstSeenOf(x).isoTs).filter(Boolean).sort()[0] || firstSeenOf(primary).isoTs;
+    primary.firstSeenAt = firstSeenOf(primary).isoTs || earliestIso;
+    primary.firstSeenDay = firstSeenOf(primary).bjDay;
+
     if (list.length > 1) {
       primary.variants = list.slice(1).map((x) => ({
         keyword: x.item.keyword,
         day: x.item.day,
-        score: x.eval?.score ?? 0,
+        tier: x.eval?.shortLabel || "",
         detailUrl: x.item.detailUrl || null,
       }));
     } else {
@@ -263,10 +280,15 @@ function collapseSimilarRecords(records) {
     out.push(primary);
   }
 
+  // 全局默认排序：最新冒出日期倒序 → 同日内按客观四档（🟢>🔵>🟡>🔴）→ 30d Trends 峰值倒序 → 精确冒出时间倒序
   out.sort((a, b) => {
-    const sc = (b.eval?.score || 0) - (a.eval?.score || 0);
-    if (sc !== 0) return sc;
-    return String(b.item?.day || "").localeCompare(String(a.item?.day || ""));
+    const dc = String(b.firstSeenDay || "").localeCompare(String(a.firstSeenDay || ""));
+    if (dc !== 0) return dc;
+    const tr = (b.eval?.tierRank ?? 0) - (a.eval?.tierRank ?? 0);
+    if (tr !== 0) return tr;
+    const tp = (b.trends?.ratioPeak || 0) - (a.trends?.ratioPeak || 0);
+    if (tp !== 0) return tp;
+    return String(b.firstSeenAt || "").localeCompare(String(a.firstSeenAt || ""));
   });
   return out;
 }
@@ -293,30 +315,31 @@ function googleTrends30dUrl(keyword) {
 }
 
 function renderMarkdownReport({ runDate, days, stats, aiStats, records, skippedCached }) {
-  const greens = records.filter((r) => r.eval.light === "green");
-  const yellows = records.filter((r) => r.eval.light === "yellow");
-  const reds = records.filter((r) => r.eval.light === "red");
+  const verified = records.filter((r) => r.eval.light === "verified");
+  const early = records.filter((r) => r.eval.light === "early");
+  const contested = records.filter((r) => r.eval.light === "contested");
+  const skips = records.filter((r) => r.eval.light === "skip");
 
   const lines = [];
   lines.push(`# 新词工具站作战日报（${runDate}）`);
   lines.push("");
   lines.push(
-    `> 数据范围：\`${days.join(", ")}\`（原站全量一/二/三梯队捞宝 + 13 大工具站 Sitemap + Media.io 新增）`
+    `> 数据范围：\`${days.join(", ")}\`（原站全量一/二/三梯队捞宝 + 13 大工具站 Sitemap + Media.io 新增 · 默认按最新冒出排序）`
   );
   lines.push(
-    `> 折叠去重后：**🟢 绿灯立刻做 ${greens.length} 个** · **🟡 黄灯母站测 ${yellows.length} 个** · **🔴 红灯放弃 ${reds.length} 个**` +
-      (skippedCached ? ` · 复用缓存 ${skippedCached} 个` : "") +
+    `> 客观四档（无黑盒凑分）：**🟢 强验证 ${verified.length}** · **🔵 早期信号 ${early.length}** · **🟡 竞争/复核 ${contested.length}** · **🔴 跳过 ${skips.length}**` +
+      (skippedCached ? ` · 复用缓存 ${skippedCached}` : "") +
       (aiStats?.mode === "active" ? ` · AI（${aiStats.model}）` : "")
   );
   lines.push("");
 
-  const actionable = [...greens, ...yellows];
-  lines.push("## 一、可执行标的速览");
+  const actionable = [...verified, ...early, ...contested];
+  lines.push("## 一、最新可执行标的速览（按冒出时间倒序）");
   lines.push("");
   if (actionable.length) {
-    lines.push("| 评级 | 分数 | 关键词 | 赛道 | 来源 | 站型 | SERP（专站/大厂/UGC） | 30d Trends | 域名 |");
-    lines.push("| :--- | :---: | :--- | :--- | :--- | :--- | :---: | :---: | :--- |");
-    for (const r of actionable) {
+    lines.push("| 冒出日期 | 客观档位 | 关键词 | 赛道 | 来源 | 站型 | SERP（专站/大厂/UGC） | 30d Trends | 域名 |");
+    lines.push("| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :--- |");
+    for (const r of records.filter((x) => x.eval.light !== "skip")) {
       const s = r.serp;
       const serpCell = s?.ok ? `${s.dedicatedCount} / ${s.giantCount} / ${s.weakUgcCount}` : "⚠️需复核";
       const trCell = r.trends?.ok && r.trends.ratioPeak > 0 ? `${r.trends.ratioAvg}x(峰${r.trends.ratioPeak}x)` : "未出曲线";
@@ -327,7 +350,7 @@ function renderMarkdownReport({ runDate, days, stats, aiStats, records, skippedC
             ? `✅ \`${s.domain.dotAi}\``
             : "❌ .com已注";
       lines.push(
-        `| ${r.eval.light === "green" ? "🟢 绿灯" : "🟡 黄灯"} | **${r.eval.score}** | **${r.item.keyword}** | ${r.eval.track.label} | ${r.item.tier} | ${r.eval.siteStrategy.split("（")[0]} | ${serpCell} | ${trCell} | ${domCell} |`
+        `| ${r.firstSeenDay || r.item.day} | ${r.eval.objectiveTag} | **${r.item.keyword}** | ${r.eval.track.label} | ${r.item.tier} | ${r.eval.siteStrategy.split("（")[0]} | ${serpCell} | ${trCell} | ${domCell} |`
       );
     }
     lines.push("");
@@ -338,7 +361,7 @@ function renderMarkdownReport({ runDate, days, stats, aiStats, records, skippedC
     const ev = r.eval;
     const s = r.serp;
     const ai = r.ai;
-    lines.push(`### ${idx + 1}. ${ev.badge} \`${it.keyword}\`（${ev.score} 分 · ${ev.track.label}）`);
+    lines.push(`### ${idx + 1}. ${ev.objectiveTag} \`${it.keyword}\`（冒出于 ${r.firstSeenDay || it.day} · ${ev.track.label}）`);
     lines.push("");
     if (ai?.verdict) lines.push(`- **AI 核心判断**：${ai.verdict}`);
     if (it.summary) lines.push(`- **一句话背景**：${it.summary}`);
@@ -359,23 +382,28 @@ function renderMarkdownReport({ runDate, days, stats, aiStats, records, skippedC
     lines.push("");
   };
 
-  if (greens.length) {
-    lines.push("## 二、🟢 绿灯：优先验证与落地");
+  if (verified.length) {
+    lines.push("## 二、🟢 强验证机会（30d Trends 有量 + 竞争空位）");
     lines.push("");
-    greens.forEach(renderCard);
+    verified.forEach(renderCard);
   }
-  if (yellows.length) {
-    lines.push("## 三、🟡 黄灯：母站子页低成本测试");
+  if (early.length) {
+    lines.push("## 三、🔵 早期社媒信号（竞争空 · 美区 30d 暂未出曲线，适合母站子页快测）");
     lines.push("");
-    yellows.forEach(renderCard);
+    early.forEach(renderCard);
   }
-  if (reds.length) {
-    lines.push("## 四、🔴 红灯：已过滤");
+  if (contested.length) {
+    lines.push("## 四、🟡 竞争已起 / SERP 需复核（仅建议长尾错位）");
     lines.push("");
-    lines.push("| 关键词 | 来源 | 分数 | 原因 |");
-    lines.push("| :--- | :--- | :---: | :--- |");
-    for (const r of reds) {
-      lines.push(`| ${r.item.keyword} | ${r.item.tier} | ${r.eval.score} | ${r.eval.warnings.join("；") || "竞争力不足"} |`);
+    contested.forEach(renderCard);
+  }
+  if (skips.length) {
+    lines.push("## 五、🔴 已跳过（红海 / 已回落）");
+    lines.push("");
+    lines.push("| 冒出日期 | 关键词 | 来源 | 客观跳过原因 |");
+    lines.push("| :--- | :--- | :--- | :--- |");
+    for (const r of skips) {
+      lines.push(`| ${r.firstSeenDay || r.item.day} | ${r.item.keyword} | ${r.item.tier} | ${r.eval.warnings.join("；") || "红海/已回落"} |`);
     }
     lines.push("");
   }
@@ -504,44 +532,64 @@ async function main() {
     const evalRes = evaluateOpportunity(it, serp, trends);
 
     let longtails = [];
-    if (evalRes.light === "green" || evalRes.score >= 70) {
+    if (evalRes.light === "verified" || evalRes.light === "early") {
       longtails = await fetchGoogleAutocomplete(it.keyword, 7);
     }
 
+    const prevEntry = entries[it.normKey];
+    const lockedFirstSeen =
+      prevEntry?.firstSeenAt || it.discoveredAt || iso();
+
     entries[it.normKey] = {
+      firstSeenAt: lockedFirstSeen,
       verifiedAt: iso(),
       item: it,
       serp,
       trends,
       eval: evalRes,
       longtails,
-      ai: entries[it.normKey]?.ai || null,
+      ai: prevEntry?.ai || null,
     };
 
     log(
-      evalRes.light === "green" ? "ok" : evalRes.light === "yellow" ? "info" : "dim",
-      `  → ${evalRes.badge} ${evalRes.score}分 [${evalRes.track.label}] | 专站:${serp.dedicatedCount} 大厂:${serp.giantCount} UGC:${serp.weakUgcCount}${serp.offTopic ? " ⚠️搜偏" : ""} | 长尾:${longtails.length}`
+      evalRes.light === "verified" ? "ok" : evalRes.light === "early" ? "info" : "dim",
+      `  → ${evalRes.objectiveTag} [${evalRes.track.label}] | 专站:${serp.dedicatedCount} 大厂:${serp.giantCount} UGC:${serp.weakUgcCount}${serp.offTopic ? " ⚠️搜偏" : ""} | 长尾:${longtails.length}`
     );
 
     if (i < batch.length - 1) await serpPause(1100);
   }
 
-  // 6) 整理近 14 天全量记录 → 近义同梗折叠 → 为绿/黄灯主卡补充 Gemini/DeepSeek AI 决策卡
-  const rawRecent = Object.values(entries).filter(
-    (v) => v && v.verifiedAt && nowMs - Date.parse(v.verifiedAt) <= HISTORY_KEEP_DAYS * 86400_000
-  );
+  // 6) 对近 14 天所有记录（含命中缓存的旧记录）统一用客观四档口径即时重算，彻底消除旧版黑盒分
+  const rawRecent = Object.values(entries)
+    .filter((v) => v && v.verifiedAt && nowMs - Date.parse(v.verifiedAt) <= HISTORY_KEEP_DAYS * 86400_000)
+    .map((v) => {
+      const freshEval = evaluateOpportunity(v.item, v.serp, v.trends);
+      // 保留已有 AI 卡片校正后的赛道/站型/错位切入
+      if (v.ai) {
+        if (v.ai.trackId && v.ai.trackLabel) freshEval.track = { id: v.ai.trackId, label: v.ai.trackLabel };
+        if (v.ai.siteType) freshEval.siteStrategy = v.ai.siteType;
+        if (v.ai.differentiation) freshEval.differentiationAngle = v.ai.differentiation;
+        if (v.ai.seoSlug) {
+          const pfx = freshEval.track?.id === "ai_play_prompt" ? "/templates/" : freshEval.track?.id === "game_tool" ? "/games/" : "/tools/";
+          freshEval.suggestedSlug = `${pfx}${v.ai.seoSlug}`;
+        }
+      }
+      v.eval = freshEval;
+      if (!v.firstSeenAt) v.firstSeenAt = v.item?.discoveredAt || v.verifiedAt;
+      return v;
+    });
+
   const collapsedRecent = collapseSimilarRecords(rawRecent);
 
-  // 为之前已缓存但缺长尾词的绿灯主卡顺手补拉一次长尾词
+  // 为强验证和早期信号主卡顺手补拉 Google 下拉长尾词
   for (const r of collapsedRecent) {
-    if (r.eval?.light === "green" && (!Array.isArray(r.longtails) || !r.longtails.length)) {
+    if ((r.eval?.light === "verified" || r.eval?.light === "early") && (!Array.isArray(r.longtails) || !r.longtails.length)) {
       r.longtails = await fetchGoogleAutocomplete(r.item.keyword, 7);
       if (entries[r.item.normKey]) entries[r.item.normKey].longtails = r.longtails;
     }
   }
 
   const aiStats = await enrichWithAiDecisions(collapsedRecent, { outDir, force: !!args["force-ai"] });
-  // 同步 AI 卡片回写到 entries
   for (const r of collapsedRecent) {
     if (r.ai && entries[r.item.normKey]) entries[r.item.normKey].ai = r.ai;
   }
@@ -556,9 +604,10 @@ async function main() {
   // 8) 输出日报、latest.json 与 history.json
   const runDate = recentBeijingDays(1)[0];
   const countByLight = (list) => ({
-    green: list.filter((r) => r.eval?.light === "green").length,
-    yellow: list.filter((r) => r.eval?.light === "yellow").length,
-    red: list.filter((r) => r.eval?.light === "red").length,
+    verified: list.filter((r) => r.eval?.light === "verified").length,
+    early: list.filter((r) => r.eval?.light === "early").length,
+    contested: list.filter((r) => r.eval?.light === "contested").length,
+    skip: list.filter((r) => r.eval?.light === "skip").length,
   });
 
   const md = renderMarkdownReport({
@@ -595,7 +644,7 @@ async function main() {
   const sec = ((Date.now() - t0) / 1000).toFixed(1);
   log(
     "ok",
-    `全部完成（耗时 ${sec}s）！近14天折叠后共 ${payload.total} 组标的（原始 ${payload.rawTotal} 词）：🟢${payload.counts.green} 🟡${payload.counts.yellow} 🔴${payload.counts.red}`
+    `全部完成（耗时 ${sec}s）！近14天折叠后共 ${payload.total} 组标的：🟢强验证 ${payload.counts.verified} · 🔵早期信号 ${payload.counts.early} · 🟡竞争/复核 ${payload.counts.contested} · 🔴跳过 ${payload.counts.skip}`
   );
   log("ok", `作战日报：${reportPath}`);
 }

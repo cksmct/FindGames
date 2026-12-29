@@ -407,6 +407,13 @@ export async function analyzeToolSerp(keyword, opts = {}) {
   };
 }
 
+/**
+ * 客观透明四档评级（零黑盒凑分，完全由硬数据条件决定）：
+ *   - verified  🟢 强验证机会：30d Google Trends 实测有量(峰≥0.05× GPTs) + SERP 正常 + 专站≤1 + 大厂≤3 + 未回落 + 上游未满
+ *   - early     🔵 早期社媒信号：SERP 正常 + 专站≤1 + 大厂≤3 + 未回落 + 上游未满，但美区 30d Trends 暂未出曲线（极早期/小语种/社媒梗）
+ *   - contested 🟡 竞争已起/待复核：已有 2~3 个专站、或大厂 4~5 家、或上游 dedicatedPages≥10、或回落中、或 SERP 搜偏需人工确认
+ *   - skip      🔴 跳过：已明显回落、或专站≥4（红海）、或大厂≥6且无UGC、或近7天同行抢注证书≥4
+ */
 export function evaluateOpportunity(item, serp, trends) {
   const track = classifyTrack(item);
   const shortLived = isShortLivedTrend(item);
@@ -417,153 +424,86 @@ export function evaluateOpportunity(item, serp, trends) {
   const isFalling = /明显回落|已回落/.test(direction);
   const isCooling = /回落中/.test(direction);
 
-  const ratioPeak = trends?.ratioPeak ?? null;
-  const ratioAvg = trends?.ratioAvg ?? null;
-  const trendsGrowing = trends?.slope > 0.05;
-  const trendsFalling = trends?.slope != null && trends.slope < -0.35;
-
-  if (isFalling && !(ratioPeak != null && ratioPeak >= 0.08 && !trendsFalling)) {
-    warnings.push(`原站显示「${direction}」，热度已过巅峰`);
-    return buildResult("red", 20, track, shortLived, reasons, warnings, item, serp);
-  }
-  if (serp?.ok && serp.dedicatedCount >= 4) {
-    warnings.push(`前 10 已出现 ${serp.dedicatedCount} 个精准专站（${serp.dedicatedHosts.slice(0, 3).join(", ")}），红海竞争`);
-    return buildResult("red", 25, track, shortLived, reasons, warnings, item, serp);
-  }
-  if (serp?.ok && serp.giantCount >= 6 && serp.weakUgcCount === 0) {
-    warnings.push(`前 10 被 ${serp.giantCount} 个高权重大厂占满且无 UGC 空位`);
-    return buildResult("red", 28, track, shortLived, reasons, warnings, item, serp);
-  }
-  if ((serp?.domain?.newCerts7d?.length || 0) >= 4) {
-    warnings.push(`近 7 天已有 ${serp.domain.newCerts7d.length} 个同行抢注同词 SSL 证书，站群已涌入`);
-    return buildResult("red", 30, track, shortLived, reasons, warnings, item, serp);
-  }
-
-  let score = 50;
-
-  if (item.dualSignal) {
-    score += 18;
-    reasons.push("多源双信号共振");
-  } else if (item.source === "trend_delivery_tier1") {
-    score += 10;
-    reasons.push("入选 trend.delivery 第一梯队");
-  } else if (item.source === "tool_sitemap") {
-    score += 9;
-    reasons.push("13 大头部工具站 Sitemap 近期上新验证");
-  } else if (item.source === "trend_delivery_unfiltered") {
-    score += 8;
-    reasons.push("原站二/三梯队捞回的实用工具/游戏词");
-  } else if (item.source === "media_io_new") {
-    score += 6;
-    reasons.push("Media.io Explore Zone 刚上新");
-  }
-
-  if (item.growthPct != null) {
-    if (item.growthPct >= 200) {
-      score += 12;
-      reasons.push(`近期涨幅 +${item.growthPct}% 飙升`);
-    } else if (item.growthPct >= 80) {
-      score += 6;
-      reasons.push(`近期涨幅 +${item.growthPct}%`);
-    } else if (item.growthPct < -25) {
-      score -= 12;
-      warnings.push(`近期涨幅 ${item.growthPct}% 回落`);
-    }
-  }
-
-  if (isCooling) {
-    score -= 10;
-    warnings.push("原站标注「回落中」，需快进快出");
-  }
-
+  const ratioPeak = trends?.ok && trends.ratioPeak != null ? Number(trends.ratioPeak) : null;
+  const ratioAvg = trends?.ok && trends.ratioAvg != null ? Number(trends.ratioAvg) : null;
+  const hasRealTrends = ratioPeak != null && ratioPeak >= 0.05;
+  const trendsGrowing = trends?.ok && trends.slope > 0.1;
+  const trendsFalling = trends?.ok && trends.slope != null && trends.slope < -0.35;
   const upDed = item.upstreamDedicatedPages;
-  if (upDed != null) {
-    if (upDed >= 10) {
-      score -= 18;
-      warnings.push(`上游标注 dedicatedPages=${upDed}（前两页同类专题页偏多，必须强差异化）`);
-    } else if (upDed >= 6) {
-      score -= 8;
-      warnings.push(`上游标注 dedicatedPages=${upDed}（已有一定同类竞争）`);
-    } else if (upDed <= 2) {
-      score += 8;
-      reasons.push(`上游实测 dedicatedPages=${upDed}（专门页极少）`);
-    }
+
+  // 汇总客观事实证据（不做拍脑袋加减分）
+  if (item.dualSignal) reasons.push("多源双信号共振");
+  if (item.growthPct != null && item.growthPct >= 80) reasons.push(`原站近期涨幅 +${item.growthPct}%`);
+
+  if (hasRealTrends) {
+    reasons.push(`近 30 天 Trends 实测均值 ${ratioAvg ?? ratioPeak}× / 峰值 ${ratioPeak}× GPTs`);
+    if (trendsGrowing) reasons.push("近 7 天较前 3 周仍在加速爬坡");
+    else if (trendsFalling) warnings.push("近 7 天较前 3 周搜索热度走低");
+  } else if (trends?.ok) {
+    warnings.push("美区近 30 天 Trends 暂未出曲线（极早期、小语种或偏社媒内热，需求待验证）");
+  } else {
+    warnings.push("Google Trends 暂未测通，建议点右侧 30d 链接人工看曲线");
   }
 
   if (serp?.ok) {
-    if (serp.dedicatedCount === 0) {
-      score += 18;
-      reasons.push("SERP 前 10 为 0 精准专站（蓝海空位）");
-    } else if (serp.dedicatedCount === 1) {
-      score += 8;
-      reasons.push(`SERP 前 10 仅 1 个专站（${serp.dedicatedHosts[0]}）`);
-    } else if (serp.dedicatedCount >= 2) {
-      score -= 10;
-      warnings.push(`已有 ${serp.dedicatedCount} 个专站进场（${serp.dedicatedHosts.join(", ")}）`);
-    }
+    if (serp.dedicatedCount === 0) reasons.push("SERP 前 10 为 0 个精准专站");
+    else if (serp.dedicatedCount === 1) reasons.push(`SERP 前 10 仅 1 个专站（${serp.dedicatedHosts[0]}）`);
+    else if (serp.dedicatedCount >= 2) warnings.push(`SERP 前 10 已有 ${serp.dedicatedCount} 个精准专站（${serp.dedicatedHosts.slice(0, 3).join(", ")}）`);
 
-    if (serp.weakUgcCount >= 3) {
-      score += 12;
-      reasons.push(`前 10 有 ${serp.weakUgcCount} 个社媒/论坛弱竞争位（${serp.weakUgcHosts.slice(0, 3).join(", ")}）`);
-    } else if (serp.weakUgcCount >= 1) {
-      score += 4;
-    }
-
-    if (serp.giantCount >= 4) {
-      score -= 12;
-      warnings.push(`大厂占 ${serp.giantCount} 席（${serp.giantHosts.slice(0, 3).join(", ")}），正面对撞难`);
-    } else if (serp.giantCount <= 1) {
-      score += 6;
-      reasons.push("大厂几乎未占位");
-    }
+    if (serp.weakUgcCount >= 2) reasons.push(`前 10 有 ${serp.weakUgcCount} 个社媒/论坛弱竞争位（${serp.weakUgcHosts.slice(0, 3).join(", ")}）`);
+    if (serp.giantCount >= 4) warnings.push(`高权重大厂占 ${serp.giantCount} 席（${serp.giantHosts.slice(0, 3).join(", ")}）`);
+    else if (serp.giantCount <= 1) reasons.push("大厂几乎未占位");
   } else {
-    warnings.push(serp?.error || "SERP 暂未测通，建议点 Google 链接人工复核");
+    warnings.push(serp?.error || "SERP 暂未测通或疑似搜偏，需点 Google 链接人工复核");
   }
 
-  if (trends?.ok) {
-    const metric = ratioAvg != null && ratioAvg > 0 ? ratioAvg : ratioPeak;
-    if (metric >= 0.2) {
-      score += 12;
-      reasons.push(`近 30 天 Google Trends 均值 ${ratioAvg ?? ratioPeak}× / 峰值 ${ratioPeak}× GPTs`);
-    } else if (metric >= 0.04) {
-      score += 6;
-      reasons.push(`近 30 天 Google Trends 已起量（峰值 ${ratioPeak}× GPTs）`);
-    } else if (trends.hasData === false || ratioPeak === 0) {
-      score -= 4;
-      warnings.push("美区近 30 天 Trends 暂未出曲线（极早期、小语种或偏社媒内热）");
+  if (upDed != null) {
+    if (upDed >= 10) warnings.push(`上游披露 dedicatedPages=${upDed}（同类专题页已偏多）`);
+    else if (upDed <= 2) reasons.push(`上游实测 dedicatedPages=${upDed}（专门页极少）`);
+  }
+  if (isCooling) warnings.push("原站标注「回落中」，窗口期紧");
+  if (serp?.domain?.dotComFree === true) reasons.push(`${serp.domain.joinedCom} 未注册`);
+  else if (serp?.domain?.dotAiFree === true) reasons.push(`${serp.domain.dotAi} 未注册`);
+
+  // 硬条件四档判定（完全透明、可反推）
+  let tier = "contested";
+  if (
+    (isFalling && !(hasRealTrends && !trendsFalling)) ||
+    (serp?.ok && serp.dedicatedCount >= 4) ||
+    (serp?.ok && serp.giantCount >= 6 && serp.weakUgcCount === 0) ||
+    (serp?.domain?.newCerts7d?.length || 0) >= 4
+  ) {
+    tier = "skip";
+    if (isFalling) warnings.unshift(`原站显示「${direction}」，热度已过巅峰`);
+  } else {
+    const roomOpen =
+      Boolean(serp?.ok) &&
+      serp.dedicatedCount <= 1 &&
+      serp.giantCount <= 3 &&
+      !isCooling &&
+      !(upDed != null && upDed >= 10);
+
+    if (roomOpen && hasRealTrends) {
+      tier = "verified";
+    } else if (roomOpen && !hasRealTrends) {
+      tier = "early";
+    } else {
+      tier = "contested";
     }
-    if (trendsGrowing) {
-      score += 5;
-      reasons.push("近 30 天搜索曲线仍在爬坡");
-    } else if (trendsFalling) {
-      score -= 8;
-      warnings.push("近 30 天 Google Trends 曲线走低");
-    }
   }
 
-  if (serp?.domain?.dotComFree === true) {
-    score += 5;
-    reasons.push(`精确域名 ${serp.domain.joinedCom} 未注册`);
-  } else if (serp?.domain?.dotAiFree === true) {
-    score += 2;
-    reasons.push(`简洁域名 ${serp.domain.dotAi} 未注册`);
-  }
-
-  score = Math.max(0, Math.min(100, Math.round(score)));
-
-  let light = "yellow";
-  const highUpstreamComp = item.upstreamDedicatedPages != null && item.upstreamDedicatedPages >= 10;
-  // 若 SERP 疑似跑偏（serp.ok === false），绝不盲给绿灯，最多给黄灯人工确认！
-  if (score >= 74 && serp?.ok && serp.dedicatedCount <= 1 && serp.giantCount <= 3 && !isCooling && !highUpstreamComp) {
-    light = "green";
-  } else if (score < 48) {
-    light = "red";
-  }
-
-  return buildResult(light, score, track, shortLived, reasons, warnings, item, serp);
+  return buildResult(tier, track, shortLived, reasons, warnings, item, serp, trends);
 }
 
-function buildResult(light, score, track, shortLived, reasons, warnings, item, serp) {
+const TIER_META = {
+  verified: { rank: 3, badge: "🟢 强验证机会", shortLabel: "🟢 强验证" },
+  early: { rank: 2, badge: "🔵 早期社媒信号", shortLabel: "🔵 早期信号" },
+  contested: { rank: 1, badge: "🟡 竞争已起/待复核", shortLabel: "🟡 竞争/复核" },
+  skip: { rank: 0, badge: "🔴 跳过", shortLabel: "🔴 跳过" },
+};
+
+function buildResult(tier, track, shortLived, reasons, warnings, item, serp, trends) {
+  const meta = TIER_META[tier] || TIER_META.contested;
   const dotComFree = serp?.domain?.dotComFree === true;
   const dotAiFree = serp?.domain?.dotAiFree === true;
   const slug = asciiFold(item.keyword || "")
@@ -571,15 +511,31 @@ function buildResult(light, score, track, shortLived, reasons, warnings, item, s
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+  // 客观硬标签摘要（替代拍脑袋分数框）
+  let objectiveTag = meta.shortLabel;
+  if (tier === "verified" && trends?.ok && trends.ratioPeak > 0) {
+    objectiveTag = `🟢 强验证 · ${trends.ratioPeak}×`;
+  } else if (tier === "early") {
+    objectiveTag = `🔵 早期信号 · ${serp?.dedicatedCount ?? 0}专站`;
+  } else if (tier === "contested") {
+    objectiveTag = serp?.offTopic
+      ? "🟡 需人工复核 SERP"
+      : `🟡 竞争已起 · ${serp?.dedicatedCount ?? "?"}专/${serp?.giantCount ?? "?"}大厂`;
+  } else {
+    objectiveTag = `🔴 跳过 · ${serp?.dedicatedCount >= 4 ? `${serp.dedicatedCount}专站` : "已回落/饱和"}`;
+  }
+
   let siteStrategy = "母站子页快测";
-  if (light === "red") {
+  if (tier === "skip") {
     siteStrategy = "放弃 / 仅作观察";
-  } else if (!shortLived && light === "green" && (dotComFree || dotAiFree) && (serp?.dedicatedCount || 0) <= 1) {
+  } else if (tier === "verified" && !shortLived && (dotComFree || dotAiFree) && (serp?.dedicatedCount || 0) <= 1) {
     siteStrategy = "可开独立新站（EMD）或母站重度专题";
+  } else if (tier === "early") {
+    siteStrategy = "发母站子页赌早期红利（未出 Trends 曲线前别急着买域名）";
   } else if (shortLived) {
     siteStrategy = "发母站子页（短周期爆梗，靠老域名当天秒收录）";
   } else {
-    siteStrategy = "发母站子页测试，GSC 起量后再拆独立站";
+    siteStrategy = "发母站子页切长尾测试，GSC 起量后再拆独立站";
   }
 
   const angles = [];
@@ -597,9 +553,11 @@ function buildResult(light, score, track, shortLived, reasons, warnings, item, s
   }
 
   return {
-    light,
-    badge: light === "green" ? "🟢 绿灯（立刻做）" : light === "yellow" ? "🟡 黄灯（母站测）" : "🔴 红灯（放弃）",
-    score,
+    light: tier,          // verified | early | contested | skip
+    tierRank: meta.rank,  // 3 | 2 | 1 | 0（仅用于同日内排序，不伪装成百分制）
+    badge: meta.badge,
+    shortLabel: meta.shortLabel,
+    objectiveTag,
     track,
     shortLived,
     siteStrategy,

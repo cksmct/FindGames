@@ -108,8 +108,8 @@ function buildBatchUserPrompt(records) {
     return [
       `${i + 1}. normKey="${it.normKey}" | keyword="${it.keyword}"`,
       `   来源=${it.tier} | 背景=${it.summary || "无"}`,
-      `   原站评分=${r.eval.score} (${r.eval.light}) | 专站=${s?.dedicatedCount ?? "?"} 大厂=${s?.giantCount ?? "?"} UGC=${s?.weakUgcCount ?? "?"} | 前5=${top5 || "无"}`,
-      `   域名=.com(${s?.domain?.dotComFree === true ? "可注" : s?.domain?.dotComFree === false ? "已注" : "?"}) .ai(${s?.domain?.dotAiFree === true ? "可注" : "已注/未知"}) | Trends=${r.trends?.ok ? `${r.trends.ratioPeak}x GPTs` : "未知"}`,
+      `   客观档位=${r.eval.objectiveTag || r.eval.badge} | 专站=${s?.dedicatedCount ?? "?"} 大厂=${s?.giantCount ?? "?"} UGC=${s?.weakUgcCount ?? "?"} | 前5=${top5 || "无"}`,
+      `   域名=.com(${s?.domain?.dotComFree === true ? "可注" : s?.domain?.dotComFree === false ? "已注" : "?"}) .ai(${s?.domain?.dotAiFree === true ? "可注" : "已注/未知"}) | 30d Trends=${r.trends?.ok && r.trends.ratioPeak > 0 ? `均值${r.trends.ratioAvg}x/峰${r.trends.ratioPeak}x GPTs` : "美区未出曲线"}`,
       it.toolIdea ? `   同行参考点子(需错位)=${it.toolIdea.slice(0, 120)}` : "",
     ]
       .filter(Boolean)
@@ -133,7 +133,7 @@ export async function enrichWithAiDecisions(records, { outDir, force = false } =
   const ttlMs = 30 * 86400_000;
 
   const stats = { mode: "off", provider: null, model: null, cached: 0, generated: 0, error: null };
-  const actionable = records.filter((r) => r.eval && (r.eval.light === "green" || r.eval.light === "yellow"));
+  const actionable = records.filter((r) => r.eval && r.eval.light !== "skip" && r.eval.light !== "red");
   if (!actionable.length) return stats;
 
   // 先挂载已有缓存
