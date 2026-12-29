@@ -1,10 +1,10 @@
 name: Trend Verify Radar
 
 # 独立轻量定时工作流：与原 radar.yml / radar-data 分支彻底隔离
-# 北京时间 03:00 / 09:00 / 15:00 / 21:00（每 6 小时）各运行一次，增量去重下每次仅校验新增词，稳健且安全
+# 避开全球整点 0 分拥堵：北京时间 03:27 / 09:27 / 15:27 / 21:27（每 6 小时错峰）各运行一次
 on:
   schedule:
-    - cron: "0 1,7,13,19 * * *"
+    - cron: "27 1,7,13,19 * * *"
   workflow_dispatch:
     inputs:
       days:
@@ -73,6 +73,20 @@ jobs:
           if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
           echo "执行参数: $ARGS"
           node src/trend-verify.mjs $ARGS
+
+      # 2.5) 运行独立隔离扩展频道（主站同级全校验，自带 8h 冷却与单频道异常隔离）
+      - name: 运行隔离扩展频道（常青工具 / H5潜伏新游 / 反超挑战者）
+        continue-on-error: true
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+        run: |
+          CH_ARGS="--build-site --max 10"
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then CH_ARGS="$CH_ARGS --force"; fi
+          node src/trend-channels.mjs $CH_ARGS
 
       # 3) 将去重与 AI 缓存写回独立分支 trend-verify-state（单提交覆盖，绝不膨胀主分支）
       - name: 保存校验状态到 trend-verify-state 分支

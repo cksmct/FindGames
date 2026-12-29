@@ -78,7 +78,27 @@
     .wrap { max-width: 1260px; margin: 0 auto; padding: 20px 16px 64px; }
     .topbar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 12px; margin-bottom: 18px;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .channel-nav {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px;
+      border-bottom: 1px solid var(--border); -webkit-overflow-scrolling: touch;
+    }
+    .channel-tab {
+      cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap;
+      padding: 8px 14px; border-radius: 10px 10px 0 0; border: 1px solid transparent;
+      border-bottom: none; background: transparent; color: var(--text-faint); transition: all 0.15s;
+    }
+    .channel-tab:hover { color: var(--text); background: var(--surface-soft); }
+    .channel-tab.active {
+      color: var(--text); background: var(--surface); border-color: var(--border);
+      box-shadow: 0 2px 0 var(--surface);
+    }
+    .channel-pane[hidden] { display: none !important; }
+    .ch-intro {
+      font-size: 12.5px; color: var(--text-muted); background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
     }
     .brand { display: flex; flex-direction: column; gap: 2px; }
     .eyebrow {
@@ -280,7 +300,7 @@
   <div class="wrap">
     <header class="topbar">
       <div class="brand">
-        <span class="eyebrow">Trend Verify Radar v2 · 30d Trends vs GPTs + Multi-Source Opportunity Desk</span>
+        <span class="eyebrow">Trend Verify Radar · Multi-Channel Isolated Opportunity Desk</span>
         <h1>新词工具站机会校验台</h1>
       </div>
       <div class="top-actions">
@@ -291,6 +311,14 @@
       </div>
     </header>
 
+    <nav class="channel-nav" aria-label="独立隔离频道切换">
+      <button class="channel-tab active" data-channel="main">🔥 热词校验台（主频道）</button>
+      <button class="channel-tab" data-channel="evergreen">🛠️ 欧美常青工具矿场</button>
+      <button class="channel-tab" data-channel="games">🎮 H5 &amp; 潜伏新游</button>
+      <button class="channel-tab" data-channel="challengers">⚔️ 反超挑战者</button>
+    </nav>
+
+    <div class="channel-pane" id="pane-main">
     <div class="banner" id="aiHintBanner"></div>
 
     <section class="kpi-grid" id="kpiGrid"></section>
@@ -357,12 +385,172 @@
     </div>
 
     <main class="cards" id="cards"></main>
+    </div>
+
+    <!-- 隔离频道 A：欧美常青工具矿场 -->
+    <div class="channel-pane" id="pane-evergreen" hidden>
+      <div class="ch-intro">
+        <span>🛠️ <strong>欧美常青工具矿场</strong>（独立隔离，主站同款全校验）：监控 5 大非AI实用工具巨头 + 220 高单价词根，自动剔除 KD 95+ 超级红海大词与过期年份词，保留 3~6 词细分常青实用工具。</span>
+        <span class="meta-pill" id="egMeta">等待加载...</span>
+      </div>
+      <section class="kpi-grid" id="egKpi"></section>
+      <div class="mobile-filter-bar">
+        <button class="btn" data-mobile-toggle="evergreen">🎛️ 展开筛选与排序</button>
+        <span id="egMobileSummary" style="font-size:12px;color:var(--text-faint);"></span>
+      </div>
+      <section class="filters mobile-collapsed" id="egFiltersBox">
+        <div class="filter-row" style="font-size:12px;color:var(--text-faint);">
+          📐 <strong>与主频道同标准</strong>：🟢 强验证 = 30d Trends 有量(≥0.05×) + 专站≤1 + 大厂≤3（自动附 Gemini 决策卡）｜ 🔵 早期信号 ｜ 🟡 竞争已起/待复核 ｜ 🔴 跳过
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">档位</span>
+          <button class="chip active" data-ch-filter="evergreen:light" data-val="actionable">可执行 (🟢+🔵+🟡)</button>
+          <button class="chip" data-ch-filter="evergreen:light" data-val="verified">🟢 仅强验证</button>
+          <button class="chip" data-ch-filter="evergreen:light" data-val="early">🔵 仅早期信号</button>
+          <button class="chip" data-ch-filter="evergreen:light" data-val="contested">🟡 竞争/复核</button>
+          <button class="chip" data-ch-filter="evergreen:light" data-val="skip">🔴 已跳过</button>
+          <button class="chip" data-ch-filter="evergreen:light" data-val="all">全部</button>
+        </div>
+        <div class="filter-row filter-collapsible">
+          <span class="filter-label">来源</span>
+          <button class="chip active" data-ch-filter="evergreen:sub" data-val="all">全部常青词</button>
+          <button class="chip" data-ch-filter="evergreen:sub" data-val="sitemap">🏛️ 5大标杆工具站</button>
+          <button class="chip" data-ch-filter="evergreen:sub" data-val="autocomplete">💡 220高单价词根</button>
+        </div>
+        <div class="filter-row filter-collapsible">
+          <span class="filter-label">筛选</span>
+          <input class="search-input" id="egSearch" type="search" placeholder="搜索常青工具词 / 长尾词 / 域名 / 占位网站..." />
+          <select class="select-input" id="egSort">
+            <option value="newest">最新冒出优先（默认）</option>
+            <option value="tier">🟢 强验证优先</option>
+            <option value="trends">📈 按 30d Trends 热度最高</option>
+            <option value="ugc">按 UGC 弱竞争位最多</option>
+          </select>
+          <button class="chip" id="egToggleFreeDom">只看 .com/.ai 可注</button>
+          <button class="chip" id="egToggleHasTrends">只看 30d 有 Trends 曲线</button>
+          <button class="chip" id="egToggleStar">只看 ⭐ 待做</button>
+          <button class="chip active" id="egToggleHideIgnored">隐藏已忽略</button>
+        </div>
+      </section>
+      <div class="result-bar">
+        <span id="egResultCount">等待加载...</span>
+        <button class="btn" id="egResetBtn" style="padding:3px 9px;font-size:11.5px;">↺ 重置筛选</button>
+      </div>
+      <main class="cards" id="egCards"></main>
+    </div>
+
+    <!-- 隔离频道 B：H5 & 潜伏新游 -->
+    <div class="channel-pane" id="pane-games" hidden>
+      <div class="ch-intro">
+        <span>🎮 <strong>H5 &amp; 潜伏新游雷达</strong>（独立隔离，主站同款全校验）：独立直采 Steam/Roblox 未发售热门新游（查 Wiki/Codes 竞争空窗）与 GameMonetize / GameDistribution 可合法嵌入 iframe 的 H5 小游戏。</span>
+        <span class="meta-pill" id="gmMeta">等待加载...</span>
+      </div>
+      <section class="kpi-grid" id="gmKpi"></section>
+      <div class="mobile-filter-bar">
+        <button class="btn" data-mobile-toggle="games">🎛️ 展开筛选与排序</button>
+        <span id="gmMobileSummary" style="font-size:12px;color:var(--text-faint);"></span>
+      </div>
+      <section class="filters mobile-collapsed" id="gmFiltersBox">
+        <div class="filter-row" style="font-size:12px;color:var(--text-faint);">
+          📐 <strong>游戏专项防误判</strong>：自动拦截日常泛词撞名，Trends 默认带 <code>game</code> 消歧，未发售新游直接检测 <code>wiki</code> 攻略竞争度，H5 游戏附一键复制合法 iframe。
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">档位</span>
+          <button class="chip active" data-ch-filter="games:light" data-val="actionable">可执行 (🟢+🔵+🟡)</button>
+          <button class="chip" data-ch-filter="games:light" data-val="verified">🟢 仅强验证</button>
+          <button class="chip" data-ch-filter="games:light" data-val="early">🔵 仅早期信号</button>
+          <button class="chip" data-ch-filter="games:light" data-val="contested">🟡 竞争/复核</button>
+          <button class="chip" data-ch-filter="games:light" data-val="skip">🔴 已跳过</button>
+          <button class="chip" data-ch-filter="games:light" data-val="all">全部</button>
+        </div>
+        <div class="filter-row filter-collapsible">
+          <span class="filter-label">子库</span>
+          <button class="chip active" data-ch-filter="games:sub" data-val="all">全部游戏</button>
+          <button class="chip" data-ch-filter="games:sub" data-val="upcoming">🚀 未发售潜伏新游 (Steam/Roblox)</button>
+          <button class="chip" data-ch-filter="games:sub" data-val="h5">🕹️ H5 合法分发小游戏</button>
+        </div>
+        <div class="filter-row filter-collapsible">
+          <span class="filter-label">筛选</span>
+          <input class="search-input" id="gmSearch" type="search" placeholder="搜索游戏名 / 题材 / 平台 / 占位网站..." />
+          <select class="select-input" id="gmSort">
+            <option value="newest">最新冒出优先（默认）</option>
+            <option value="release">⏰ 距发售最近优先</option>
+            <option value="tier">🟢 强验证优先</option>
+            <option value="trends">📈 按 30d Trends 热度最高</option>
+            <option value="ugc">按 UGC 弱竞争位最多</option>
+          </select>
+          <button class="chip" id="gmToggleIframe">只看可合法 iframe</button>
+          <button class="chip" id="gmToggleHasTrends">只看 30d 有 Trends 曲线</button>
+          <button class="chip" id="gmToggleStar">只看 ⭐ 待做</button>
+          <button class="chip active" id="gmToggleHideIgnored">隐藏已忽略</button>
+        </div>
+      </section>
+      <div class="result-bar">
+        <span id="gmResultCount">等待加载...</span>
+        <button class="btn" id="gmResetBtn" style="padding:3px 9px;font-size:11.5px;">↺ 重置筛选</button>
+      </div>
+      <main class="cards" id="gmCards"></main>
+    </div>
+
+    <!-- 隔离频道 C：反超挑战者 -->
+    <div class="channel-pane" id="pane-challengers" hidden>
+      <div class="ch-intro">
+        <span>⚔️ <strong>反超挑战者雷达</strong>（独立隔离，主站同款全校验）：彻底剥离游戏词，独立直采 OpenRouter 最新 AI 模型、Toolify / Futurepedia 最新收录与 Show HN 新工具，反查已起量但大厂/专站尚空的可反超机会。</span>
+        <span class="meta-pill" id="chMeta">等待加载...</span>
+      </div>
+      <section class="kpi-grid" id="chKpi"></section>
+      <div class="mobile-filter-bar">
+        <button class="btn" data-mobile-toggle="challengers">🎛️ 展开筛选与排序</button>
+        <span id="chMobileSummary" style="font-size:12px;color:var(--text-faint);"></span>
+      </div>
+      <section class="filters mobile-collapsed" id="chFiltersBox">
+        <div class="filter-row" style="font-size:12px;color:var(--text-faint);">
+          📐 <strong>与主频道同标准</strong>：🟢 强验证 = 30d Trends 有量(≥0.05×) + 专站≤1 + 大厂≤3（自动附 Gemini 决策卡）｜ 🔵 早期信号 ｜ 🟡 竞争已起/待复核 ｜ 🔴 跳过
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">档位</span>
+          <button class="chip active" data-ch-filter="challengers:light" data-val="actionable">可执行 (🟢+🔵+🟡)</button>
+          <button class="chip" data-ch-filter="challengers:light" data-val="verified">🟢 仅强验证</button>
+          <button class="chip" data-ch-filter="challengers:light" data-val="early">🔵 仅早期信号</button>
+          <button class="chip" data-ch-filter="challengers:light" data-val="contested">🟡 竞争/复核</button>
+          <button class="chip" data-ch-filter="challengers:light" data-val="skip">🔴 已跳过</button>
+          <button class="chip" data-ch-filter="challengers:light" data-val="all">全部</button>
+        </div>
+        <div class="filter-row filter-collapsible">
+          <span class="filter-label">来源</span>
+          <button class="chip active" data-ch-filter="challengers:sub" data-val="all">全部来源</button>
+          <button class="chip" data-ch-filter="challengers:sub" data-val="OpenRouter 新模型">🤖 OpenRouter 新模型</button>
+          <button class="chip" data-ch-filter="challengers:sub" data-val="Toolify 新收录">🧰 Toolify 新收录</button>
+          <button class="chip" data-ch-filter="challengers:sub" data-val="Futurepedia 新收录">🚀 Futurepedia 新收录</button>
+          <button class="chip" data-ch-filter="challengers:sub" data-val="Show HN 新产品">📰 Show HN 新产品</button>
+        </div>
+        <div class="filter-row filter-collapsible">
+          <span class="filter-label">筛选</span>
+          <input class="search-input" id="chSearch" type="search" placeholder="搜索新工具 / AI 模型 / 长尾词 / 域名 / 占位网站..." />
+          <select class="select-input" id="chSort">
+            <option value="newest">最新冒出优先（默认）</option>
+            <option value="tier">🟢 强验证优先</option>
+            <option value="trends">📈 按 30d Trends 热度最高</option>
+            <option value="ugc">按 UGC 弱竞争位最多</option>
+          </select>
+          <button class="chip" id="chToggleFreeDom">只看 .com/.ai 可注</button>
+          <button class="chip" id="chToggleHasTrends">只看 30d 有 Trends 曲线</button>
+          <button class="chip" id="chToggleStar">只看 ⭐ 待做</button>
+          <button class="chip active" id="chToggleHideIgnored">隐藏已忽略</button>
+        </div>
+      </section>
+      <div class="result-bar">
+        <span id="chResultCount">等待加载...</span>
+        <button class="btn" id="chResetBtn" style="padding:3px 9px;font-size:11.5px;">↺ 重置筛选</button>
+      </div>
+      <main class="cards" id="chCards"></main>
+    </div>
   </div>
   <div class="toast" id="toast"></div>
 
   <script>
     const LS_MARKS = "trend_verify_marks_v1";
-    const LS_THEME = "trend_verify_theme_v1";
+    const LS_THEME = "trend_verify_theme_v2";
 
     const state = {
       data: null,
@@ -396,6 +584,9 @@
       return String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function escJs(s) {
+      return esc(String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\r?\n/g, " "));
     }
     function fmtBJ(isoStr) {
       if (!isoStr) return "—";
@@ -469,8 +660,11 @@
     }
 
     function applyTheme(t) {
-      document.documentElement.setAttribute("data-theme", t);
-      try { localStorage.setItem(LS_THEME, t); } catch {}
+      const theme = t === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", theme);
+      const btn = document.getElementById("btnTheme");
+      if (btn) btn.textContent = theme === "dark" ? "☀️ 浅色" : "🌙 深色";
+      try { localStorage.setItem(LS_THEME, theme); } catch {}
     }
 
     function fmtFirstSeenBadge(r) {
@@ -586,12 +780,16 @@
     function renderTrendsBlock(r) {
       const t = r.trends || {};
       const kw = r.item?.keyword || "";
-      const link = trends30dUrl(kw);
+      const queryUsed = t.queryUsed || kw;
+      const link = trends30dUrl(queryUsed);
+      const disambigHint = t.queryUsed && t.queryUsed.toLowerCase() !== kw.toLowerCase()
+        ? ` <span style="font-weight:400;font-size:11px;color:var(--text-faint)">(按 “${esc(t.queryUsed)}” 消歧)</span>`
+        : "";
       if (!t.ok) {
         return `
           <div class="trends-box">
             <div class="trends-meta">
-              <div class="trends-title">📊 Google Trends 近 30 天 vs GPTs：<span>暂未自动测通</span></div>
+              <div class="trends-title">📊 Google Trends 近 30 天 vs GPTs：<span>暂未自动测通</span>${disambigHint}</div>
               <div class="trends-sub">本次请求被限流跳过，可点右侧直接校验美区近 30 天曲线</div>
             </div>
             <a class="btn" href="${link}" target="_blank" rel="noopener">立即查 30d 曲线 ↗</a>
@@ -613,7 +811,7 @@
               <span>📊 近 30 天 vs GPTs：</span>
               ${hasReal
                 ? `<strong>日均 ${esc(safeAvg)}× · 最高 ${esc(safePeak)}×</strong> <span style="white-space:nowrap">${slopeTag}</span>`
-                : `<span>美区近 30 天未出曲线</span>`}
+                : `<span>美区近 30 天未出曲线</span>`}${disambigHint}
             </div>
             <div class="trends-sub">
               ${hasReal && hasSeries
@@ -631,6 +829,148 @@
       `;
     }
 
+    /** 统一主站金标准单卡渲染器（主频道 + 3 个隔离扩展频道共用同一套核心展示与交互） */
+    function renderRecordCard(r, channelKey = "main") {
+      const it = r.item || {};
+      const ev = r.eval || {};
+      const s = r.serp || {};
+      const ai = r.ai || null;
+      const d = s.domain || {};
+      const ex = r.extra || {};
+      const light = ev.light || "contested";
+      const markKey = channelKey === "main" ? it.normKey : `${channelKey}:${it.normKey}`;
+      const mark = state.marks[markKey] || "";
+      const fresh = fmtFirstSeenBadge(r);
+
+      const domBadges = [];
+      if (d.joinedCom) {
+        if (d.dotComFree === true) {
+          domBadges.push(`<span class="badge free" onclick="copyText('${escJs(d.joinedCom)}','已复制可注域名')">✅ ${esc(d.joinedCom)}</span>`);
+        } else if (d.dotComFree === false) {
+          domBadges.push(`<span class="badge taken">❌ .com已注</span>`);
+        }
+      }
+      if (d.dotAi && d.dotAiFree === true) {
+        domBadges.push(`<span class="badge free" onclick="copyText('${escJs(d.dotAi)}','已复制可注域名')">✅ ${esc(d.dotAi)}</span>`);
+      }
+
+      // 频道专属增强标签
+      const extraBadges = [];
+      let extraFreshPrefix = "";
+      if (channelKey === "games") {
+        if (ex.subKind === "upcoming") {
+          const daysTxt = ex.releaseInDays != null
+            ? (ex.releaseInDays <= 0 ? "🔥 已发售/即将上线" : `⏰ 距发售 ${ex.releaseInDays} 天`)
+            : `📅 ${ex.released || "TBD"}`;
+          extraFreshPrefix = `${daysTxt}${ex.released ? ` · 发售日 ${ex.released}` : ""} ｜ `;
+          if (ex.demo) extraBadges.push(`<span class="badge free">🎮 有试玩 Demo</span>`);
+        } else if (ex.subKind === "h5") {
+          if (ex.canIframe) extraBadges.push(`<span class="badge free">✅ 可合法 iframe</span>`);
+        }
+        for (const g of (ex.genres || []).slice(0, 3)) {
+          extraBadges.push(`<span class="badge">${esc(g)}</span>`);
+        }
+      }
+
+      const serpPills = s.ok ? (s.top5 || []).map((x) => {
+        const tag = x.bucket === "weak_ugc" ? "UGC" : x.bucket === "giant" ? "大厂" : x.bucket === "dedicated" ? "专站" : "一般";
+        return `<a class="serp-pill ${esc(x.bucket)}" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.site)}${x.isHomepage ? "·首页" : ""} (${tag})</a>`;
+      }).join("") : "";
+
+      let gSearchUrl = `https://www.google.com/search?hl=en&gl=us&q=${encodeURIComponent(it.keyword || "")}`;
+      let gSearchLabel = "Google SERP ↗";
+      if (channelKey === "games" && ex.subKind === "upcoming") {
+        gSearchUrl = `https://www.google.com/search?hl=en&gl=us&q=${encodeURIComponent(`"${it.keyword || ""}" wiki OR codes OR guide`)}`;
+        gSearchLabel = "查 Wiki/Codes 竞争 ↗";
+      } else if (channelKey === "games" && ex.subKind === "h5") {
+        gSearchUrl = `https://www.google.com/search?hl=en&gl=us&q=${encodeURIComponent(`${it.keyword || ""} game`)}`;
+        gSearchLabel = "查 Game SERP ↗";
+      }
+
+      let primaryLabel = sourceLinkLabel(it);
+      if (channelKey === "evergreen") primaryLabel = "🏛️ 竞品工具原页 ↗";
+      else if (channelKey === "games") primaryLabel = ex.subKind === "upcoming" ? "🎮 官方商店页 ↗" : "🕹️ 游戏原页 ↗";
+      else if (channelKey === "challengers") primaryLabel = "⚔️ 发现源页 ↗";
+
+      const longtails = Array.isArray(r.longtails) ? r.longtails : [];
+      const variants = Array.isArray(r.variants) ? r.variants : [];
+      const serpLabel = channelKey === "games" && ex.subKind === "upcoming" ? "Wiki SERP 前10：" : "SERP 前10：";
+
+      return `
+        <article class="card light-${light} ${mark === "done" ? "is-done" : ""}">
+          <div class="card-head">
+            <div class="kw-wrap">
+              <span class="fresh-tag ${fresh.isToday || (ex.releaseInDays != null && ex.releaseInDays <= 14) ? "is-today" : ""}">${esc(extraFreshPrefix + fresh.text)}</span>
+              <h2 class="kw-title">${esc(it.keyword)}</h2>
+            </div>
+            <div class="tier-box ${light}">${esc(ev.objectiveTag || ev.badge || "")}</div>
+          </div>
+
+          <div class="badges">
+            <span class="badge track">${esc(ev.track?.label || "未分类")}</span>
+            <span class="badge src">${esc(it.tier || it.source)} · ${esc(r.firstSeenDay || it.day)}</span>
+            ${it.dualSignal ? `<span class="badge dual">🔥 多源双信号共振</span>` : ""}
+            ${extraBadges.join("")}
+            ${domBadges.join("")}
+          </div>
+
+          ${it.summary ? `<p class="summary">${esc(it.summary)}</p>` : ""}
+
+          ${renderTrendsBlock(r)}
+
+          <div class="ai-box">
+            ${ai?.verdict ? `<div class="ai-row"><span class="ai-k">🧠 AI 判断</span><span class="ai-v"><strong>${esc(ai.verdict)}</strong></span></div>` : ""}
+            <div class="ai-row">
+              <span class="ai-k">🏗️ 站型建议</span>
+              <span class="ai-v"><strong>${esc(ev.siteStrategy)}</strong> · Slug <span class="code-copy" onclick="copyText('${escJs(ev.suggestedSlug)}','已复制 Slug')">${esc(ev.suggestedSlug)}</span></span>
+            </div>
+            ${ai?.seoTitle ? `<div class="ai-row"><span class="ai-k">🔎 SEO Title</span><span class="ai-v"><span class="code-copy" onclick="copyText('${escJs(ai.seoTitle)}','已复制 Title')">${esc(ai.seoTitle)}</span></span></div>` : ""}
+            <div class="ai-row"><span class="ai-k">🎯 错位切入</span><span class="ai-v">${esc(ev.differentiationAngle)}</span></div>
+            ${ai?.mvp ? `<div class="ai-row"><span class="ai-k">⚡ 24h MVP</span><span class="ai-v">${esc(ai.mvp)}</span></div>` : ""}
+            ${ai?.monetization ? `<div class="ai-row"><span class="ai-k">💰 建议变现</span><span class="ai-v">${esc(ai.monetization)}</span></div>` : ""}
+          </div>
+
+          <div class="serp-line">
+            <strong>${serpLabel}</strong>
+            ${s.ok
+              ? `<span>专站 ${s.dedicatedCount} · 大厂 ${s.giantCount} · UGC ${s.weakUgcCount}</span>${serpPills}`
+              : `<span style="color:var(--yellow-fg)">⚠️ 搜偏/待人工复核（已屏蔽无关结果，请点下方 Google SERP 核验）</span>`}
+          </div>
+
+          ${longtails.length ? `
+            <div class="lt-box">
+              <strong>🔍 Google 下拉长尾（点按复制）：</strong>
+              ${longtails.map((lt) => `<span class="lt-pill" onclick="copyText('${escJs(lt)}','已复制长尾词')">${esc(lt)}</span>`).join("")}
+              <button class="lt-pill" onclick="copyText('${escJs(longtails.join(", "))}','已复制','${longtails.length} 个长尾词')">📋 全部复制 (${longtails.length})</button>
+            </div>
+          ` : ""}
+
+          ${variants.length ? `
+            <div class="variants-line">🔗 已自动折叠 ${variants.length} 个同梗变体：${variants.map((v) => `<code>${esc(v.keyword)}</code>`).join(" · ")}</div>
+          ` : ""}
+
+          <div class="notes">
+            ${(ev.reasons || []).length ? `<div class="ok">✓ ${esc(ev.reasons.join("；"))}</div>` : ""}
+            ${(ev.warnings || []).length ? `<div class="warn">⚠ ${esc(ev.warnings.join("；"))}</div>` : ""}
+          </div>
+
+          <div class="card-foot">
+            <div class="links">
+              <a class="btn" href="${gSearchUrl}" target="_blank" rel="noopener">${gSearchLabel}</a>
+              ${it.detailUrl ? `<a class="btn primary-link" href="${esc(it.detailUrl)}" target="_blank" rel="noopener">${primaryLabel}</a>` : ""}
+              ${ex.iframeUrl ? `<button class="btn" onclick="copyText('${escJs(ex.iframeUrl)}','已复制合法 iframe 链接')">📋 复制 iframe</button>` : ""}
+              ${it.webcafeUrl ? `<a class="btn" href="${esc(it.webcafeUrl)}" target="_blank" rel="noopener">哥飞新词 ↗</a>` : ""}
+            </div>
+            <div class="marks">
+              <button class="btn ${mark === "star" ? "active" : ""}" onclick="setMark('${escJs(markKey)}','star')">⭐ 待做</button>
+              <button class="btn ${mark === "done" ? "active" : ""}" onclick="setMark('${escJs(markKey)}','done')">✓ 已做</button>
+              <button class="btn ${mark === "ignore" ? "active" : ""}" onclick="setMark('${escJs(markKey)}','ignore')">✕ 忽略</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
     function renderCards() {
       const list = getFiltered();
       const total = (state.data?.records || []).length;
@@ -643,117 +983,15 @@
         el.innerHTML = `<div class="empty" style="grid-column:1/-1">当前筛选条件下暂无标的，可点击上方「↺ 重置筛选」或放宽条件查看。</div>`;
         return;
       }
-
-      el.innerHTML = list.map((r) => {
-        const it = r.item || {};
-        const ev = r.eval || {};
-        const s = r.serp || {};
-        const ai = r.ai || null;
-        const d = s.domain || {};
-        const light = ev.light || "contested";
-        const mark = state.marks[it.normKey] || "";
-        const fresh = fmtFirstSeenBadge(r);
-
-        const domBadges = [];
-        if (d.joinedCom) {
-          if (d.dotComFree === true) {
-            domBadges.push(`<span class="badge free" onclick="copyText('${esc(d.joinedCom)}','已复制可注域名')">✅ ${esc(d.joinedCom)}</span>`);
-          } else if (d.dotComFree === false) {
-            domBadges.push(`<span class="badge taken">❌ .com已注</span>`);
-          }
-        }
-        if (d.dotAi && d.dotAiFree === true) {
-          domBadges.push(`<span class="badge free" onclick="copyText('${esc(d.dotAi)}','已复制可注域名')">✅ ${esc(d.dotAi)}</span>`);
-        }
-
-        const serpPills = (s.top5 || []).map((x) => {
-          const tag = x.bucket === "weak_ugc" ? "UGC" : x.bucket === "giant" ? "大厂" : x.bucket === "dedicated" ? "专站" : "一般";
-          return `<a class="serp-pill ${esc(x.bucket)}" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.site)}${x.isHomepage ? "·首页" : ""} (${tag})</a>`;
-        }).join("");
-
-        const gSearch = `https://www.google.com/search?hl=en&gl=us&q=${encodeURIComponent(it.keyword || "")}`;
-        const longtails = Array.isArray(r.longtails) ? r.longtails : [];
-        const variants = Array.isArray(r.variants) ? r.variants : [];
-
-        return `
-          <article class="card light-${light} ${mark === "done" ? "is-done" : ""}">
-            <div class="card-head">
-              <div class="kw-wrap">
-                <span class="fresh-tag ${fresh.isToday ? "is-today" : ""}">${esc(fresh.text)}</span>
-                <h2 class="kw-title">${esc(it.keyword)}</h2>
-              </div>
-              <div class="tier-box ${light}">${esc(ev.objectiveTag || ev.badge || "")}</div>
-            </div>
-
-            <div class="badges">
-              <span class="badge track">${esc(ev.track?.label || "未分类")}</span>
-              <span class="badge src">${esc(it.tier || it.source)} · ${esc(it.day)}</span>
-              ${it.dualSignal ? `<span class="badge dual">🔥 多源双信号共振</span>` : ""}
-              ${domBadges.join("")}
-            </div>
-
-            ${it.summary ? `<p class="summary">${esc(it.summary)}</p>` : ""}
-
-            ${renderTrendsBlock(r)}
-
-            <div class="ai-box">
-              ${ai?.verdict ? `<div class="ai-row"><span class="ai-k">🧠 AI 判断</span><span class="ai-v"><strong>${esc(ai.verdict)}</strong></span></div>` : ""}
-              <div class="ai-row">
-                <span class="ai-k">🏗️ 站型建议</span>
-                <span class="ai-v"><strong>${esc(ev.siteStrategy)}</strong> · Slug <span class="code-copy" onclick="copyText('${esc(ev.suggestedSlug)}','已复制 Slug')">${esc(ev.suggestedSlug)}</span></span>
-              </div>
-              ${ai?.seoTitle ? `<div class="ai-row"><span class="ai-k">🔎 SEO Title</span><span class="ai-v"><span class="code-copy" onclick="copyText('${esc(ai.seoTitle)}','已复制 Title')">${esc(ai.seoTitle)}</span></span></div>` : ""}
-              <div class="ai-row"><span class="ai-k">🎯 错位切入</span><span class="ai-v">${esc(ev.differentiationAngle)}</span></div>
-              ${ai?.mvp ? `<div class="ai-row"><span class="ai-k">⚡ 24h MVP</span><span class="ai-v">${esc(ai.mvp)}</span></div>` : ""}
-              ${ai?.monetization ? `<div class="ai-row"><span class="ai-k">💰 建议变现</span><span class="ai-v">${esc(ai.monetization)}</span></div>` : ""}
-            </div>
-
-            <div class="serp-line">
-              <strong>SERP 前10：</strong>
-              ${s.ok
-                ? `<span>专站 ${s.dedicatedCount} · 大厂 ${s.giantCount} · UGC ${s.weakUgcCount}</span>${serpPills}`
-                : `<span style="color:var(--yellow-fg)">⚠️ 搜偏/待人工复核（已屏蔽无关结果，请点下方 Google SERP 核验）</span>`}
-            </div>
-
-            ${longtails.length ? `
-              <div class="lt-box">
-                <strong>🔍 Google 下拉长尾（点按复制）：</strong>
-                ${longtails.map((lt) => `<span class="lt-pill" onclick="copyText('${esc(lt)}','已复制长尾词')">${esc(lt)}</span>`).join("")}
-                <button class="lt-pill" onclick="copyText('${esc(longtails.join(", "))}','已复制','${longtails.length} 个长尾词')">📋 全部复制 (${longtails.length})</button>
-              </div>
-            ` : ""}
-
-            ${variants.length ? `
-              <div class="variants-line">🔗 已自动折叠 ${variants.length} 个同梗变体：${variants.map((v) => `<code>${esc(v.keyword)}</code>`).join(" · ")}</div>
-            ` : ""}
-
-            <div class="notes">
-              ${(ev.reasons || []).length ? `<div class="ok">✓ ${esc(ev.reasons.join("；"))}</div>` : ""}
-              ${(ev.warnings || []).length ? `<div class="warn">⚠ ${esc(ev.warnings.join("；"))}</div>` : ""}
-            </div>
-
-            <div class="card-foot">
-              <div class="links">
-                <a class="btn" href="${gSearch}" target="_blank" rel="noopener">Google SERP ↗</a>
-                ${it.detailUrl ? `<a class="btn primary-link" href="${esc(it.detailUrl)}" target="_blank" rel="noopener">${sourceLinkLabel(it)}</a>` : ""}
-                ${it.webcafeUrl ? `<a class="btn" href="${esc(it.webcafeUrl)}" target="_blank" rel="noopener">哥飞新词 ↗</a>` : ""}
-              </div>
-              <div class="marks">
-                <button class="btn ${mark === "star" ? "active" : ""}" onclick="setMark('${esc(it.normKey)}','star')">⭐ 待做</button>
-                <button class="btn ${mark === "done" ? "active" : ""}" onclick="setMark('${esc(it.normKey)}','done')">✓ 已做</button>
-                <button class="btn ${mark === "ignore" ? "active" : ""}" onclick="setMark('${esc(it.normKey)}','ignore')">✕ 忽略</button>
-              </div>
-            </div>
-          </article>
-        `;
-      }).join("");
+      el.innerHTML = list.map((r) => renderRecordCard(r, "main")).join("");
     }
 
     window.copyText = copyText;
     window.setMark = function (key, val) {
       state.marks[key] = state.marks[key] === val ? "" : val;
       saveMarks();
-      renderCards();
+      if (chState.active === "main") renderCards();
+      else renderIsolatedChannel(chState.active);
     };
 
     function bindEvents() {
@@ -813,10 +1051,272 @@
         document.getElementById("toggleHideIgnored").classList.add("active");
         renderCards();
       });
+
+      // ── 四频道彻底隔离切换与筛选逻辑（主站同款体验，数据与状态完全独立） ──
+      document.querySelectorAll(".channel-tab").forEach((tab) => {
+        tab.addEventListener("click", () => switchChannel(tab.dataset.channel));
+      });
+
+      document.querySelectorAll("[data-ch-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const [chKey, field] = btn.dataset.chFilter.split(":");
+          chState[chKey][field] = btn.dataset.val;
+          document.querySelectorAll(`[data-ch-filter="${btn.dataset.chFilter}"]`)
+            .forEach((x) => x.classList.toggle("active", x === btn));
+          renderIsolatedChannel(chKey);
+        });
+      });
+
+      document.querySelectorAll("[data-mobile-toggle]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const chKey = btn.dataset.mobileToggle;
+          const meta = CH_DOM[chKey];
+          const box = document.getElementById(meta.filtersBox);
+          if (!box) return;
+          const collapsed = box.classList.toggle("mobile-collapsed");
+          btn.textContent = collapsed ? "🎛️ 展开筛选与排序" : "🎛️ 收起筛选";
+        });
+      });
+
+      for (const [chKey, dom] of Object.entries(CH_DOM)) {
+        const s = chState[chKey];
+        document.getElementById(dom.search)?.addEventListener("input", (e) => { s.q = e.target.value; renderIsolatedChannel(chKey); });
+        document.getElementById(dom.sort)?.addEventListener("change", (e) => { s.sort = e.target.value; renderIsolatedChannel(chKey); });
+        if (dom.toggleFreeDom) {
+          document.getElementById(dom.toggleFreeDom)?.addEventListener("click", (e) => {
+            s.onlyFreeDom = !s.onlyFreeDom;
+            e.currentTarget.classList.toggle("active", s.onlyFreeDom);
+            renderIsolatedChannel(chKey);
+          });
+        }
+        if (dom.toggleIframe) {
+          document.getElementById(dom.toggleIframe)?.addEventListener("click", (e) => {
+            s.onlyIframe = !s.onlyIframe;
+            e.currentTarget.classList.toggle("active", s.onlyIframe);
+            renderIsolatedChannel(chKey);
+          });
+        }
+        document.getElementById(dom.toggleHasTrends)?.addEventListener("click", (e) => {
+          s.onlyHasTrends = !s.onlyHasTrends;
+          e.currentTarget.classList.toggle("active", s.onlyHasTrends);
+          renderIsolatedChannel(chKey);
+        });
+        document.getElementById(dom.toggleStar)?.addEventListener("click", (e) => {
+          s.onlyStar = !s.onlyStar;
+          e.currentTarget.classList.toggle("active", s.onlyStar);
+          renderIsolatedChannel(chKey);
+        });
+        document.getElementById(dom.toggleHideIgnored)?.addEventListener("click", (e) => {
+          s.hideIgnored = !s.hideIgnored;
+          e.currentTarget.classList.toggle("active", s.hideIgnored);
+          renderIsolatedChannel(chKey);
+        });
+        document.getElementById(dom.resetBtn)?.addEventListener("click", () => {
+          s.light = "actionable"; s.sub = "all"; s.sort = "newest"; s.q = "";
+          s.onlyFreeDom = false; s.onlyIframe = false; s.onlyHasTrends = false; s.onlyStar = false; s.hideIgnored = true;
+          const searchEl = document.getElementById(dom.search); if (searchEl) searchEl.value = "";
+          const sortEl = document.getElementById(dom.sort); if (sortEl) sortEl.value = "newest";
+          document.querySelectorAll(`[data-ch-filter="${chKey}:light"]`).forEach((b) => b.classList.toggle("active", b.dataset.val === "actionable"));
+          document.querySelectorAll(`[data-ch-filter="${chKey}:sub"]`).forEach((b) => b.classList.toggle("active", b.dataset.val === "all"));
+          if (dom.toggleFreeDom) document.getElementById(dom.toggleFreeDom)?.classList.remove("active");
+          if (dom.toggleIframe) document.getElementById(dom.toggleIframe)?.classList.remove("active");
+          document.getElementById(dom.toggleHasTrends)?.classList.remove("active");
+          document.getElementById(dom.toggleStar)?.classList.remove("active");
+          document.getElementById(dom.toggleHideIgnored)?.classList.add("active");
+          renderIsolatedChannel(chKey);
+        });
+      }
+    }
+
+    function makeChFilterState() {
+      return {
+        data: null, light: "actionable", sub: "all", sort: "newest", q: "",
+        onlyFreeDom: false, onlyIframe: false, onlyHasTrends: false, onlyStar: false, hideIgnored: true,
+      };
+    }
+
+    const CH_DOM = {
+      evergreen: {
+        file: "evergreen-tools.json",
+        meta: "egMeta", kpi: "egKpi", filtersBox: "egFiltersBox", mobileSummary: "egMobileSummary",
+        search: "egSearch", sort: "egSort", resultCount: "egResultCount", resetBtn: "egResetBtn", cards: "egCards",
+        toggleFreeDom: "egToggleFreeDom", toggleHasTrends: "egToggleHasTrends", toggleStar: "egToggleStar", toggleHideIgnored: "egToggleHideIgnored",
+      },
+      games: {
+        file: "games-radar.json",
+        meta: "gmMeta", kpi: "gmKpi", filtersBox: "gmFiltersBox", mobileSummary: "gmMobileSummary",
+        search: "gmSearch", sort: "gmSort", resultCount: "gmResultCount", resetBtn: "gmResetBtn", cards: "gmCards",
+        toggleIframe: "gmToggleIframe", toggleHasTrends: "gmToggleHasTrends", toggleStar: "gmToggleStar", toggleHideIgnored: "gmToggleHideIgnored",
+      },
+      challengers: {
+        file: "challengers.json",
+        meta: "chMeta", kpi: "chKpi", filtersBox: "chFiltersBox", mobileSummary: "chMobileSummary",
+        search: "chSearch", sort: "chSort", resultCount: "chResultCount", resetBtn: "chResetBtn", cards: "chCards",
+        toggleFreeDom: "chToggleFreeDom", toggleHasTrends: "chToggleHasTrends", toggleStar: "chToggleStar", toggleHideIgnored: "chToggleHideIgnored",
+      },
+    };
+
+    const chState = {
+      active: "main",
+      evergreen: makeChFilterState(),
+      games: makeChFilterState(),
+      challengers: makeChFilterState(),
+    };
+
+    async function loadChannelJson(filename) {
+      for (const u of [`./data/${filename}`, `/data/trend-verify/channels/${filename}`]) {
+        try {
+          const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" });
+          if (r.ok) return await r.json();
+        } catch {}
+      }
+      throw new Error(`尚未生成 ${filename}，请在本地运行 npm run trend:channels 或等待下次云端定时运行`);
+    }
+
+    async function switchChannel(name) {
+      chState.active = name;
+      document.querySelectorAll(".channel-tab").forEach((t) => t.classList.toggle("active", t.dataset.channel === name));
+      document.querySelectorAll(".channel-pane").forEach((p) => { p.hidden = p.id !== `pane-${name}`; });
+      if (name !== "main" && CH_DOM[name]) {
+        const s = chState[name];
+        const dom = CH_DOM[name];
+        if (!s.data) {
+          try {
+            s.data = await loadChannelJson(dom.file);
+            renderIsolatedChannel(name);
+          } catch (e) {
+            document.getElementById(dom.cards).innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(e.message)}</div>`;
+          }
+        } else {
+          renderIsolatedChannel(name);
+        }
+      }
+    }
+
+    function renderIsolatedChannel(chKey) {
+      const dom = CH_DOM[chKey];
+      const s = chState[chKey];
+      if (!dom || !s?.data) return;
+      const doc = s.data;
+      const records = Array.isArray(doc.records) ? doc.records : [];
+
+      const aiTag = doc.aiStats?.mode === "active" ? ` · 🧠 ${String(doc.aiStats.provider || "AI").toUpperCase()}` : "";
+      document.getElementById(dom.meta).textContent = `更新于 ${fmtBJ(doc.generatedAt)}${aiTag}`;
+
+      const bjToday = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+      const verified = records.filter((r) => r.eval?.light === "verified").length;
+      const early = records.filter((r) => r.eval?.light === "early").length;
+      const contested = records.filter((r) => r.eval?.light === "contested").length;
+      const skip = records.filter((r) => r.eval?.light === "skip").length;
+      const todayNew = records.filter((r) => (r.firstSeenDay || r.item?.day) === bjToday && r.eval?.light !== "skip").length;
+      const freeDomCount = records.filter((r) => (r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree) && r.eval?.light !== "skip").length;
+
+      let kpis = [
+        { cls: "green", label: "🟢 强验证 (有量+空位)", num: verified },
+        { cls: "blue", label: "🔵 早期信号 (未出曲线)", num: early },
+        { cls: "yellow", label: "🟡 竞争已起 / 待复核", num: contested },
+        { cls: "red", label: "🔴 已跳过", num: skip },
+      ];
+      if (chKey === "games") {
+        const imminent = records.filter((r) => r.extra?.subKind === "upcoming" && r.extra?.releaseInDays != null && r.extra.releaseInDays >= 0 && r.extra.releaseInDays <= 14).length;
+        const iframeReady = records.filter((r) => r.extra?.canIframe).length;
+        kpis.push({ cls: "green", label: "⏰ 14天内即将发售", num: imminent });
+        kpis.push({ cls: "blue", label: "✅ 可合法 iframe", num: iframeReady });
+      } else {
+        kpis.push({ cls: "green", label: "🆕 今日新冒出", num: todayNew });
+        kpis.push({ cls: "blue", label: "🌐 .com/.ai 可注", num: freeDomCount });
+      }
+      document.getElementById(dom.kpi).innerHTML = kpis
+        .map((k) => `<div class="kpi ${k.cls}"><div class="label">${k.label}</div><div class="num">${k.num}</div></div>`)
+        .join("");
+
+      const q = s.q.trim().toLowerCase();
+      const filtered = records
+        .filter((r) => {
+          const light = r.eval?.light || "contested";
+          if (s.light === "actionable" && light === "skip") return false;
+          if (["verified", "early", "contested", "skip"].includes(s.light) && light !== s.light) return false;
+
+          if (s.sub !== "all") {
+            if (chKey === "evergreen" && r.extra?.subKind !== s.sub) return false;
+            if (chKey === "games" && r.extra?.subKind !== s.sub) return false;
+            if (chKey === "challengers" && r.extra?.challengerSource !== s.sub) return false;
+          }
+
+          if (s.onlyFreeDom && !(r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree)) return false;
+          if (s.onlyIframe && !r.extra?.canIframe) return false;
+          if (s.onlyHasTrends && !(r.trends?.ok && Array.isArray(r.trends?.series) && r.trends.series.length > 1 && Number(r.trends?.ratioPeak || 0) > 0)) return false;
+
+          const mark = state.marks[`${chKey}:${r.item?.normKey}`] || "";
+          if (s.onlyStar && mark !== "star") return false;
+          if (s.hideIgnored && mark === "ignore") return false;
+
+          if (q) {
+            const hay = [
+              r.item?.keyword, r.item?.summary, r.item?.tier, r.eval?.track?.label, r.eval?.objectiveTag,
+              r.extra?.platform, r.extra?.challengerSource, ...(r.extra?.genres || []),
+              r.serp?.domain?.joinedCom, r.serp?.domain?.dotAi,
+              r.ai?.verdict, r.ai?.mvp, r.ai?.seoTitle,
+              ...(r.longtails || []),
+              ...(r.serp?.top5 || []).map((x) => x.site),
+            ].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const rankA = a.eval?.tierRank ?? 0;
+          const rankB = b.eval?.tierRank ?? 0;
+          const dayA = a.firstSeenDay || a.item?.day || "";
+          const dayB = b.firstSeenDay || b.item?.day || "";
+          const tsA = a.firstSeenAt || a.item?.discoveredAt || "";
+          const tsB = b.firstSeenAt || b.item?.discoveredAt || "";
+          const trA = a.trends?.ratioPeak || 0;
+          const trB = b.trends?.ratioPeak || 0;
+
+          if (s.sort === "release") {
+            const rA = a.extra?.releaseInDays != null && a.extra.releaseInDays >= 0 ? a.extra.releaseInDays : 9999;
+            const rB = b.extra?.releaseInDays != null && b.extra.releaseInDays >= 0 ? b.extra.releaseInDays : 9999;
+            if (rA !== rB) return rA - rB;
+            return rankB - rankA || trB - trA;
+          }
+          if (s.sort === "tier") {
+            return rankB - rankA || trB - trA || String(dayB).localeCompare(String(dayA));
+          }
+          if (s.sort === "trends") {
+            return trB - trA || rankB - rankA || String(dayB).localeCompare(String(dayA));
+          }
+          if (s.sort === "ugc") {
+            return (b.serp?.weakUgcCount || 0) - (a.serp?.weakUgcCount || 0) || rankB - rankA;
+          }
+          // newest（默认）：与主频道完全一致，最新冒出日期倒序 → 同日内按四档 → 30d Trends → 精确冒出时间倒序
+          const dc = String(dayB).localeCompare(String(dayA));
+          if (dc !== 0) return dc;
+          if (rankB !== rankA) return rankB - rankA;
+          if (trB !== trA) return trB - trA;
+          return String(tsB).localeCompare(String(tsA));
+        });
+
+      const rcEl = document.getElementById(dom.resultCount);
+      if (rcEl) rcEl.textContent = `当前显示 ${filtered.length} / 共 ${records.length} 组标的`;
+      const msEl = document.getElementById(dom.mobileSummary);
+      if (msEl) msEl.textContent = `显示 ${filtered.length}/${records.length} 组`;
+
+      const el = document.getElementById(dom.cards);
+      if (!records.length) {
+        el.innerHTML = `<div class="empty" style="grid-column:1/-1">该频道暂无新版校验数据，请运行 <code>npm run trend:channels</code> 或等待下次云端定时更新。</div>`;
+        return;
+      }
+      if (!filtered.length) {
+        el.innerHTML = `<div class="empty" style="grid-column:1/-1">当前筛选条件下暂无标的，可点击上方「↺ 重置筛选」或切换到「全部」档位查看。</div>`;
+        return;
+      }
+      el.innerHTML = filtered.map((r) => renderRecordCard(r, chKey)).join("");
     }
 
     (async function init() {
-      const savedTheme = localStorage.getItem(LS_THEME) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      // 始终默认清爽浅色配色，不随系统夜间模式自动变暗（用户可右上角手动切换）
+      const savedTheme = localStorage.getItem(LS_THEME) || "light";
       applyTheme(savedTheme);
       bindEvents();
       try {

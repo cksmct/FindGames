@@ -133,21 +133,25 @@ export const SEED_CATEGORIES = {
   },
 };
 
-/** 动态新词裂变种子（专门挖今年刚冒出的长尾新需求） */
+/** 动态目标年份（11~12 月自动切到下一年，避免挖出即将过期的旧年份词） */
+const _now = new Date();
+export const TARGET_YEAR = _now.getMonth() >= 10 ? _now.getFullYear() + 1 : _now.getFullYear();
+
+/** 动态新词裂变种子（专门挖当前/下一年刚冒出的长尾新需求） */
 export const DYNAMIC_FISSION_SEEDS = [
   { q: "fee calculator ", track: "calc", cat: "电商/平台费率裂变" },
   { q: "profit calculator ", track: "calc", cat: "电商/平台利润裂变" },
-  { q: "tax calculator 2026 ", track: "calc", cat: "2026税率新规裂变" },
-  { q: "calculator 2026 ", track: "calc", cat: "2026新计算器裂变" },
+  { q: `tax calculator ${TARGET_YEAR} `, track: "calc", cat: `${TARGET_YEAR}税率新规裂变` },
+  { q: `calculator ${TARGET_YEAR} `, track: "calc", cat: `${TARGET_YEAR}新计算器裂变` },
   { q: "converter for ", track: "calc", cat: "场景转换器裂变" },
   { q: "checker for ", track: "calc", cat: "场景检测器裂变" },
   { q: "size calculator ", track: "calc", cat: "尺寸估算裂变" },
   { q: "cost calculator ", track: "calc", cat: "成本估算裂变" },
   { q: "estimator ", track: "calc", cat: "估算工具裂变" },
-  { q: "countdown 2026 ", track: "calc", cat: "2026倒计时裂变" },
+  { q: `countdown ${TARGET_YEAR} `, track: "calc", cat: `${TARGET_YEAR}倒计时裂变` },
   { q: "ai generator for ", track: "ai", cat: "AI细分场景裂变" },
-  { q: "unblocked games 2026 ", track: "minigame", cat: "2026小游戏裂变" },
-  { q: "roblox codes 2026 ", track: "guide", cat: "2026 Roblox新游裂变" },
+  { q: `unblocked games ${TARGET_YEAR} `, track: "minigame", cat: `${TARGET_YEAR}小游戏裂变` },
+  { q: `roblox codes ${TARGET_YEAR} `, track: "guide", cat: `${TARGET_YEAR} Roblox新游裂变` },
 ];
 
 /** 展平全部 220+ 词根列表 */

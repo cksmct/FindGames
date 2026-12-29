@@ -431,6 +431,11 @@ function buildStaticSite(outDir) {
     const src = path.join(outDir, name);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(distDataDir, name));
   }
+  const channelsDir = path.join(outDir, "channels");
+  for (const name of ["evergreen-tools.json", "games-radar.json", "challengers.json"]) {
+    const src = path.join(channelsDir, name);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(distDataDir, name));
+  }
   fs.writeFileSync(path.join(distDir, ".nojekyll"), "");
   log("ok", `静态网页看板已组装 → ${distDir}`);
   return distDir;
