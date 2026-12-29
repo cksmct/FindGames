@@ -11,8 +11,8 @@ on:
         description: "回溯天数（首次手动建议填 7 或 10，日常定时默认 2）"
         required: false
         default: "3"
-      include_tier2:
-        description: "是否额外纳入 trend.delivery 第二梯队（新模型落地页）"
+      only_tier1:
+        description: "仅抓原站第一梯队（默认关闭=去掉作者过滤，自动捞出二/三梯队工具与游戏词）"
         type: boolean
         required: false
         default: false
@@ -67,8 +67,8 @@ jobs:
         run: |
           DAYS="${{ github.event.inputs.days }}"
           if [ -z "$DAYS" ]; then DAYS="2"; fi
-          ARGS="--days $DAYS --ci-state --build-site --max 35"
-          if [ "${{ github.event.inputs.include_tier2 }}" = "true" ]; then ARGS="$ARGS --include-tier2"; fi
+          ARGS="--days $DAYS --ci-state --build-site --max 36"
+          if [ "${{ github.event.inputs.only_tier1 }}" = "true" ]; then ARGS="$ARGS --only-tier1"; fi
           if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
           echo "执行参数: $ARGS"
           node src/trend-verify.mjs $ARGS

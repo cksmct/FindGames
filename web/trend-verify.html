@@ -66,7 +66,7 @@
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 64px; }
+    .wrap { max-width: 1260px; margin: 0 auto; padding: 20px 16px 64px; }
     .topbar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 12px; margin-bottom: 18px;
@@ -90,6 +90,7 @@
     }
     .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
     .btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .btn.primary-link { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--blue-bd); }
 
     .kpi-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -132,8 +133,8 @@
       display: none;
     }
 
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 14px; }
-    @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 14px; }
+    @media (max-width: 620px) { .cards { grid-template-columns: 1fr; } }
 
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
@@ -167,6 +168,23 @@
     .badge.dual { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
 
     .summary { font-size: 13.5px; color: var(--text-muted); margin: 0; }
+
+    /* 近 30 天 Google Trends vs GPTs 双线 SVG 对比盒（沿用原项目 sparkCompare 风格） */
+    .trends-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; font-size: 12px;
+    }
+    .trends-meta { display: flex; flex-direction: column; gap: 2px; min-width: 180px; flex: 1; }
+    .trends-title { font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .trends-sub { color: var(--text-faint); font-size: 11.5px; }
+    .trends-chart-wrap { display: flex; align-items: center; gap: 8px; }
+    .spark2 {
+      width: 168px; height: 42px; display: block;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px;
+    }
+    .legend-dot { display: inline-block; width: 8px; height: 2px; vertical-align: middle; margin-right: 3px; }
+
     .ai-box {
       background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px;
       padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 6px;
@@ -191,6 +209,17 @@
     .serp-pill.dedicated { background: var(--yellow-bg); color: var(--yellow-fg); border-color: var(--yellow-bd); }
     .serp-pill.other { background: var(--surface-soft); color: var(--text-muted); border-color: var(--border); }
 
+    .lt-box {
+      display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 11.5px;
+      background: var(--bg); border: 1px dashed var(--border); border-radius: 8px; padding: 6px 9px;
+    }
+    .lt-pill {
+      cursor: pointer; background: var(--surface); border: 1px solid var(--border);
+      padding: 2px 7px; border-radius: 6px; color: var(--text-muted); font-size: 11.5px;
+    }
+    .lt-pill:hover { border-color: var(--accent); color: var(--text); }
+
+    .variants-line { font-size: 11.5px; color: var(--text-faint); }
     .notes { font-size: 12px; color: var(--text-faint); display: flex; flex-direction: column; gap: 3px; }
     .notes .ok { color: var(--green-fg); }
     .notes .warn { color: var(--yellow-fg); }
@@ -216,10 +245,11 @@
   <div class="wrap">
     <header class="topbar">
       <div class="brand">
-        <span class="eyebrow">Trend Verify Radar · Multi-Track Opportunity Desk</span>
+        <span class="eyebrow">Trend Verify Radar v2 · 30d Trends vs GPTs + Multi-Source Opportunity Desk</span>
         <h1>新词工具站机会校验台</h1>
       </div>
       <div class="top-actions">
+        <a class="btn primary-link" href="https://trend.delivery/" target="_blank" rel="noopener">↗ 原站 trend.delivery</a>
         <span class="meta-pill" id="metaUpdated">加载数据中...</span>
         <span class="meta-pill" id="metaAi">AI 模式检测中</span>
         <button class="btn" id="btnTheme" title="切换深浅色">🌗 主题</button>
@@ -251,12 +281,13 @@
         <span class="filter-label">来源</span>
         <button class="chip active" data-group="source" data-val="all">全部来源</button>
         <button class="chip" data-group="source" data-val="tool_sitemap">🛠️ 13 大工具站 Sitemap</button>
+        <button class="chip" data-group="source" data-val="trend_delivery_unfiltered">💎 原站二/三梯队工具捞宝</button>
         <button class="chip" data-group="source" data-val="trend_delivery_tier1">🔥 trend.delivery 第一梯队</button>
         <button class="chip" data-group="source" data-val="media_io_new">🎬 Media.io 新增</button>
       </div>
       <div class="filter-row">
         <span class="filter-label">筛选</span>
-        <input class="search-input" id="searchInput" type="search" placeholder="搜索关键词 / 背景 / 域名 / 占位网站..." />
+        <input class="search-input" id="searchInput" type="search" placeholder="搜索关键词 / 背景 / 长尾词 / 域名 / 占位网站..." />
         <select class="select-input" id="daysSelect">
           <option value="14">近 14 天全部</option>
           <option value="7">近 7 天</option>
@@ -265,10 +296,12 @@
         </select>
         <select class="select-input" id="sortSelect">
           <option value="score">按综合分排序</option>
+          <option value="trends">按 30 天 Trends 热度排序</option>
           <option value="day">按发现日期最新</option>
           <option value="ugc">按 UGC 弱竞争位最多</option>
         </select>
         <button class="chip" id="toggleFreeDom">只看 .com/.ai 可注</button>
+        <button class="chip" id="toggleHasTrends">只看 30d 有 Trends 曲线</button>
         <button class="chip" id="toggleStar">只看 ⭐ 待做</button>
         <button class="chip active" id="toggleHideIgnored">隐藏已忽略</button>
       </div>
@@ -291,6 +324,7 @@
       sort: "score",
       q: "",
       onlyFreeDom: false,
+      onlyHasTrends: false,
       onlyStar: false,
       hideIgnored: true,
       marks: loadMarks(),
@@ -326,6 +360,45 @@
       navigator.clipboard?.writeText(text).then(() => toast(`${label}: ${text}`)).catch(() => toast("复制失败"));
     }
 
+    /** 沿用原项目 web/app.js 的双线对比折线图（蓝色实线=目标词近30天，橙色虚线=GPTs×0.1基准） */
+    function sparkCompareSvg(termSeries, baseSeries, refScale) {
+      const t = Array.isArray(termSeries) ? termSeries : [];
+      const b = Array.isArray(baseSeries) ? baseSeries : [];
+      if (t.length < 2) return "";
+      const rs = refScale > 0 ? refScale : 0.1;
+      const n = t.length;
+      const bb = [];
+      for (let i = 0; i < n; i++) bb.push((Number(b[i]) || 0) * rs);
+      const mx = Math.max(1, ...t.map((v) => Number(v) || 0), ...bb);
+      const W = 168, H = 40;
+      const pathOf = (arr) =>
+        arr
+          .map((v, i) => {
+            const x = ((i / (n - 1)) * (W - 4) + 2).toFixed(1);
+            const y = (H - 4 - ((Number(v) || 0) / mx) * (H - 10)).toFixed(1);
+            return (i === 0 ? "M" : "L") + x + "," + y;
+          })
+          .join(" ");
+      return (
+        `<svg class="spark2" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" title="蓝实线：该词近30天走势｜橙虚线：GPTs 基准线(×${rs})">` +
+        `<path fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3 3" d="${pathOf(bb)}"/>` +
+        `<path fill="none" stroke="#3b82f6" stroke-width="1.8" d="${pathOf(t)}"/>` +
+        `</svg>`
+      );
+    }
+
+    /** 构造 Google Trends 新路径 /explore 链接（稳定 200，避免旧路径 /trends/explore 触发 429） */
+    function trends30dUrl(keyword) {
+      const q = `${keyword},GPTs`;
+      return `https://trends.google.com/explore?date=today%201-m&geo=US&q=${encodeURIComponent(q)}`;
+    }
+
+    function sourceLinkLabel(it) {
+      if (it.source === "tool_sitemap") return `🛠️ 工具大站原页 ↗`;
+      if (it.source === "media_io_new") return `🎬 Media.io 原页 ↗`;
+      return `↗ trend.delivery 原页`;
+    }
+
     async function loadData() {
       const candidates = [
         "./data/history.json",
@@ -356,7 +429,7 @@
       const red = records.filter((r) => r.eval?.light === "red").length;
       const toolTrack = records.filter((r) => r.eval?.track?.id === "frontend_tool" && r.eval?.light !== "red").length;
       const toolSitemap = records.filter((r) => r.item?.source === "tool_sitemap" && r.eval?.light !== "red").length;
-      const freeDom = records.filter((r) => r.eval?.light !== "red" && (r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree)).length;
+      const unfiltered = records.filter((r) => r.item?.source === "trend_delivery_unfiltered" && r.eval?.light !== "red").length;
 
       document.getElementById("kpiGrid").innerHTML = [
         { cls: "green", label: "🟢 绿灯立刻做", num: green },
@@ -364,7 +437,7 @@
         { cls: "red", label: "🔴 红灯已过滤", num: red },
         { cls: "blue", label: "⚡ 纯前端工具机会", num: toolTrack },
         { cls: "", label: "🛠️ 13大工具站线索", num: toolSitemap },
-        { cls: "green", label: "🌐 .com/.ai 可注册", num: freeDom },
+        { cls: "blue", label: "💎 二/三梯队捞宝", num: unfiltered },
       ].map((k) => `<div class="kpi ${k.cls}"><div class="label">${k.label}</div><div class="num">${k.num}</div></div>`).join("");
     }
 
@@ -383,6 +456,7 @@
           if (state.source !== "all" && r.item?.source !== state.source) return false;
           if (r.item?.day && r.item.day < cutoffDate) return false;
           if (state.onlyFreeDom && !(r.serp?.domain?.dotComFree || r.serp?.domain?.dotAiFree)) return false;
+          if (state.onlyHasTrends && !(r.trends?.ok && Number(r.trends?.ratioPeak || 0) > 0)) return false;
 
           const mark = state.marks[r.item?.normKey] || "";
           if (state.onlyStar && mark !== "star") return false;
@@ -392,6 +466,8 @@
             const hay = [
               r.item?.keyword, r.item?.summary, r.eval?.track?.label,
               r.ai?.verdict, r.ai?.mvp, r.ai?.seoTitle,
+              ...(r.longtails || []),
+              ...(r.variants || []).map((v) => v.keyword),
               ...(r.serp?.top5 || []).map((x) => x.site),
             ].join(" ").toLowerCase();
             if (!hay.includes(q)) return false;
@@ -399,6 +475,9 @@
           return true;
         })
         .sort((a, b) => {
+          if (state.sort === "trends") {
+            return (b.trends?.ratioPeak || 0) - (a.trends?.ratioPeak || 0) || (b.eval?.score || 0) - (a.eval?.score || 0);
+          }
           if (state.sort === "day") {
             const dc = String(b.item?.day || "").localeCompare(String(a.item?.day || ""));
             if (dc !== 0) return dc;
@@ -411,11 +490,56 @@
         });
     }
 
+    function renderTrendsBlock(r) {
+      const t = r.trends || {};
+      const kw = r.item?.keyword || "";
+      const link = trends30dUrl(kw);
+      if (!t.ok) {
+        return `
+          <div class="trends-box">
+            <div class="trends-meta">
+              <div class="trends-title">📊 Google Trends 近 30 天 vs GPTs：<span>暂未自动测通</span></div>
+              <div class="trends-sub">本次请求被限流跳过，可点右侧直接校验美区近 30 天曲线</div>
+            </div>
+            <a class="btn" href="${link}" target="_blank" rel="noopener">立即查 30d 曲线 ↗</a>
+          </div>
+        `;
+      }
+      const hasReal = Number(t.ratioPeak || 0) > 0;
+      const pct = t.nzRatio != null ? Math.round(t.nzRatio * 100) : 0;
+      const slopeTag = t.slope > 0.1 ? "📈 近7天加速爬坡" : t.slope < -0.3 ? "📉 近期走低" : "➡️ 平稳";
+      const svg = hasReal && Array.isArray(t.series) && t.series.length > 1
+        ? sparkCompareSvg(t.series, t.baseSeries, t.refScale || 0.1)
+        : "";
+
+      return `
+        <div class="trends-box">
+          <div class="trends-meta">
+            <div class="trends-title">
+              📊 近 30 天 vs GPTs：
+              ${hasReal
+                ? `<strong>均值 ${esc(t.ratioAvg)}× · 峰值 ${esc(t.ratioPeak)}×</strong> <span>${slopeTag}</span>`
+                : `<span>美区 30d 未出曲线</span>`}
+            </div>
+            <div class="trends-sub">
+              ${hasReal
+                ? `活跃天数 ${t.nz ?? 0}/${t.len ?? 30}（${pct}%） · <span class="legend-dot" style="background:#3b82f6"></span>该词 <span class="legend-dot" style="background:#f59e0b"></span>GPTs(×0.1)`
+                : `极早期、小语种或偏社媒站内爆梗（0× 不代表无流量，建议点右侧查全球/原语区）`}
+            </div>
+          </div>
+          <div class="trends-chart-wrap">
+            ${svg}
+            <a class="btn" href="${link}" target="_blank" rel="noopener">Trends 30d ↗</a>
+          </div>
+        </div>
+      `;
+    }
+
     function renderCards() {
       const list = getFiltered();
       const el = document.getElementById("cards");
       if (!list.length) {
-        el.innerHTML = `<div class="empty" style="grid-column:1/-1">当前筛选条件下暂无标的，可放宽赛道 / 评级 / 时间范围查看。</div>`;
+        el.innerHTML = `<div class="empty" style="grid-column:1/-1">当前筛选条件下暂无标的，可放宽赛道 / 来源 / 评级或时间范围查看。</div>`;
         return;
       }
 
@@ -446,26 +570,26 @@
         }).join("");
 
         const gSearch = `https://www.google.com/search?hl=en&gl=us&q=${encodeURIComponent(it.keyword || "")}`;
-        const gTrends = `https://trends.google.com/trends/explore?date=today%201-m&geo=US&q=${encodeURIComponent(it.keyword || "")},GPTs`;
+        const longtails = Array.isArray(r.longtails) ? r.longtails : [];
+        const variants = Array.isArray(r.variants) ? r.variants : [];
 
         return `
           <article class="card light-${light} ${mark === "done" ? "is-done" : ""}">
             <div class="card-head">
-              <div>
-                <h2 class="kw-title">${esc(it.keyword)}</h2>
-              </div>
+              <div><h2 class="kw-title">${esc(it.keyword)}</h2></div>
               <div class="score-box ${light}">${ev.score ?? 0} 分</div>
             </div>
 
             <div class="badges">
               <span class="badge track">${esc(ev.track?.label || "未分类")}</span>
               <span class="badge src">${esc(it.tier || it.source)} · ${esc(it.day)}</span>
-              ${it.dualSignal ? `<span class="badge dual">🔥 双信号共振</span>` : ""}
-              ${r.trends?.ok ? `<span class="badge">📈 ${esc(r.trends.ratioPeak)}x GPTs</span>` : ""}
+              ${it.dualSignal ? `<span class="badge dual">🔥 多源双信号共振</span>` : ""}
               ${domBadges.join("")}
             </div>
 
             ${it.summary ? `<p class="summary">${esc(it.summary)}</p>` : ""}
+
+            ${renderTrendsBlock(r)}
 
             <div class="ai-box">
               ${ai?.verdict ? `<div class="ai-row"><span class="ai-k">🧠 AI 判断</span><span class="ai-v"><strong>${esc(ai.verdict)}</strong></span></div>` : ""}
@@ -481,9 +605,23 @@
 
             <div class="serp-line">
               <strong>SERP 前10：</strong>
-              <span>专站 ${s.dedicatedCount ?? "?"} · 大厂 ${s.giantCount ?? "?"} · UGC ${s.weakUgcCount ?? "?"}</span>
+              ${s.ok
+                ? `<span>专站 ${s.dedicatedCount} · 大厂 ${s.giantCount} · UGC ${s.weakUgcCount}</span>`
+                : `<span style="color:var(--yellow-fg)">⚠️ 搜偏/待人工复核</span>`}
               ${serpPills}
             </div>
+
+            ${longtails.length ? `
+              <div class="lt-box">
+                <strong>🔍 Google 下拉长尾（点按复制）：</strong>
+                ${longtails.map((lt) => `<span class="lt-pill" onclick="copyText('${esc(lt)}','已复制长尾词')">${esc(lt)}</span>`).join("")}
+                <button class="lt-pill" onclick="copyText('${esc(longtails.join(", "))}','已复制全部长尾词')">📋 全部复制</button>
+              </div>
+            ` : ""}
+
+            ${variants.length ? `
+              <div class="variants-line">🔗 已自动折叠 ${variants.length} 个同梗变体：${variants.map((v) => `<code>${esc(v.keyword)}</code>`).join(" · ")}</div>
+            ` : ""}
 
             <div class="notes">
               ${(ev.reasons || []).length ? `<div class="ok">✓ ${esc(ev.reasons.join("；"))}</div>` : ""}
@@ -493,8 +631,7 @@
             <div class="card-foot">
               <div class="links">
                 <a class="btn" href="${gSearch}" target="_blank" rel="noopener">Google SERP ↗</a>
-                <a class="btn" href="${gTrends}" target="_blank" rel="noopener">Trends ↗</a>
-                ${it.detailUrl ? `<a class="btn" href="${esc(it.detailUrl)}" target="_blank" rel="noopener">来源页 ↗</a>` : ""}
+                ${it.detailUrl ? `<a class="btn primary-link" href="${esc(it.detailUrl)}" target="_blank" rel="noopener">${sourceLinkLabel(it)}</a>` : ""}
                 ${it.webcafeUrl ? `<a class="btn" href="${esc(it.webcafeUrl)}" target="_blank" rel="noopener">哥飞新词 ↗</a>` : ""}
               </div>
               <div class="marks">
@@ -532,6 +669,11 @@
         e.currentTarget.classList.toggle("active", state.onlyFreeDom);
         renderCards();
       });
+      document.getElementById("toggleHasTrends").addEventListener("click", (e) => {
+        state.onlyHasTrends = !state.onlyHasTrends;
+        e.currentTarget.classList.toggle("active", state.onlyHasTrends);
+        renderCards();
+      });
       document.getElementById("toggleStar").addEventListener("click", (e) => {
         state.onlyStar = !state.onlyStar;
         e.currentTarget.classList.toggle("active", state.onlyStar);
@@ -559,12 +701,13 @@
         const aiEl = document.getElementById("metaAi");
         if (aiMode === "active") {
           const prov = (state.data.aiStats.provider || "AI").toUpperCase();
-          aiEl.textContent = `🧠 ${prov} 决策已启用 (${state.data.aiStats.model || ""})`;
+          const warn = state.data.aiStats.error ? " · 部分降级" : "";
+          aiEl.textContent = `🧠 ${prov} (${state.data.aiStats.model || ""}${warn})`;
         } else {
           aiEl.textContent = "📐 当前为规则模式（未配 AI Key）";
           const b = document.getElementById("aiHintBanner");
           b.style.display = "block";
-          b.innerHTML = "💡 提示：目前未检测到 <code>GEMINI_API_KEY</code> 或 <code>DEEPSEEK_API_KEY</code>，页面展示的是规则评级与错位模板。在本地 <code>.env</code> 或 GitHub 仓库 <strong>Settings → Secrets → Actions</strong> 中配置任意一个 Key 后，下次运行将自动解锁每张卡片的 AI 核心判断、英文 SEO Title 与 24h MVP 方案。";
+          b.innerHTML = "💡 提示：目前未检测到 <code>GEMINI_API_KEY</code> 或 <code>DEEPSEEK_API_KEY</code>，页面展示的是规则评级。配置后自动解锁 AI 核心判断、SEO Title 与 24h MVP。";
         }
         renderKpis(state.data.records || []);
         renderCards();
@@ -575,4 +718,3 @@
   </script>
 </body>
 </html>
-

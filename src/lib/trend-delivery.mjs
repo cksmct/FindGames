@@ -1,10 +1,11 @@
 /**
- * trend.delivery 数据源抓取与解析模块
+ * trend.delivery 全量数据源抓取与解析模块（去掉原作者 filter=high 偏见，按四大赛道自主捞宝）
  *
- * 仅读取公开 SSR HTML 页面：
- *   1. 第一梯队（?day=YYYY-MM-DD&filter=high）及对应 /trends/<uuid> 详情页
- *   2. Media.io 每日新增页面（?mediaDay=YYYY-MM-DD）URL slug 还原词
- *   3. （可选）第二梯队（新模型落地页）
+ * 抓取范围：
+ *   1. 全量首页卡片（?day=YYYY-MM-DD&mediaDay=YYYY-MM-DD，不带 filter=high），一次提取当天全部一/二/三梯队（每日 50~130 词）
+ *   2. 保留全部「第一梯队」词 + 从「第二/三梯队」中主动捞出被原作者过滤掉的「纯前端工具 / 教育生成器 / 新模型 / 游戏工具与小游戏」
+ *   3. Media.io 每日新增页面 URL slug 还原词
+ *   4. 仅对入围的高优词并发补拉详情页以获取 webcafeUrl 与 dedicatedPages（兼顾全量与极速）
  */
 import { log, retry, sleep, pMap } from "./util.mjs";
 
@@ -28,11 +29,9 @@ function stripTags(html) {
   return decodeHtml(String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
 }
 
-/** 获取北京时间 YYYY-MM-DD 日期字符串列表（从今天往前推 days 天） */
 export function recentBeijingDays(days = 3, baseDate = new Date()) {
   const n = Math.max(1, Math.min(30, Number(days) || 3));
   const out = [];
-  // 使用 UTC+8 计算北京时间，对齐 trend.delivery 页面的北京时间分日口径
   const bjNowMs = baseDate.getTime() + 8 * 3600_000;
   for (let i = 0; i < n; i++) {
     const d = new Date(bjNowMs - i * 86400_000);
@@ -59,7 +58,6 @@ async function fetchHtml(url) {
   );
 }
 
-/** 将 html 清洗为按视觉块拆分的纯文本行，便于稳健抽取结构化字段 */
 function htmlToLines(html) {
   const cleaned = String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -72,13 +70,118 @@ function htmlToLines(html) {
     .filter(Boolean);
 }
 
-/** 从首页列表 HTML 中提取 /trends/<uuid> 路径与分页信息 */
-function extractTrendPaths(html) {
-  const paths = new Set();
-  for (const m of html.matchAll(/href="(\/trends\/[a-z0-9-]+)"/gi)) {
-    paths.add(m[1]);
+function parsePct(str) {
+  const m = String(str || "").match(/([+-]?\d+(?:\.\d+)?)\s*%/);
+  return m ? Number(m[1]) : null;
+}
+
+/** 归一化关键词，用于跨天/跨源去重 */
+export function normalizeKeyword(kw) {
+  return String(kw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/['"`]+/g, "")
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** 从未过滤首页 HTML 中一次性提取全部卡片（含一/二/三梯队），无需逐页点击详情 */
+function extractAllHomeCards(html, day) {
+  const body = String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "");
+
+  const cards = [];
+  const seen = new Set();
+  for (const m of body.matchAll(/<a[^>]+href="(\/trends\/[a-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = m[1];
+    if (seen.has(href)) continue;
+    seen.add(href);
+
+    const lines = htmlToLines(m[2]);
+    if (!lines.length) continue;
+
+    // 典型行序: ["02", "crop pdf online free pdf cropper", "哥飞新词", "第三梯队", "在线免费PDF裁剪...", "在线工具", "做PDF裁剪...", "最后出现于 12月28日...", "+11%", "上升中", "→"]
+    const tierIdx = lines.findIndex((l) => /^(第一梯队|第二梯队|第三梯队)$/.test(l));
+    if (tierIdx < 0) continue;
+    const tier = lines[tierIdx];
+
+    // 找关键词：跳过纯数字序号和 "哥飞新词"
+    const beforeTier = lines.slice(0, tierIdx).filter((l) => !/^\d+$/.test(l) && l !== "哥飞新词");
+    const keyword = beforeTier[0] || "";
+    if (!keyword || keyword.length < 2) continue;
+
+    const afterTier = lines.slice(tierIdx + 1).filter((l) => l !== "→" && l !== "↗");
+    const summary = afterTier[0] || "";
+    const category = afterTier[1] && !afterTier[1].startsWith("最后出现于") ? afterTier[1] : "未分类";
+    const toolIdea =
+      afterTier[2] && !afterTier[2].startsWith("最后出现于") && !/^[+-]?\d+%|^—$/.test(afterTier[2])
+        ? afterTier[2]
+        : "";
+
+    const rawText = afterTier.join(" ");
+    const growthMatch = rawText.match(/([+-]\d+(?:\.\d+)?%)/);
+    const growthText = growthMatch ? growthMatch[1] : "—";
+    const growthPct = parsePct(growthText);
+    const dirMatch = rawText.match(/(上升中|高位|回落中|已明显回落|新起量|未知)/);
+    const direction = dirMatch ? dirMatch[1] : "未知";
+
+    const uuid = href.split("/trends/")[1] || keyword;
+    const isTier1 = tier === "第一梯队";
+    cards.push({
+      id: `td:${uuid}`,
+      day,
+      source: isTier1 ? "trend_delivery_tier1" : "trend_delivery_unfiltered",
+      sources: [isTier1 ? "trend_delivery_tier1" : "trend_delivery_unfiltered"],
+      tier,
+      keyword,
+      summary,
+      growthText,
+      growthPct,
+      collectedAt: day,
+      direction,
+      category,
+      confidence: isTier1 ? 75 : tier === "第二梯队" ? 68 : 60,
+      whyTier: isTier1 ? "入选 trend.delivery 第一梯队" : `原站标为${tier}（[${category}]），按你的四大赛道重新捞回校验`,
+      verifyChecklist: "",
+      riskAndTiming: "",
+      upstreamDedicatedPages: null,
+      toolIdea,
+      detailPath: href,
+      detailUrl: `${BASE}${href}`,
+      webcafeUrl: null,
+    });
   }
-  return Array.from(paths);
+  return cards;
+}
+
+/** 判断原站第二/三梯队词是否属于“被原作者过滤掉的纯工具/教育生成器/新模型/游戏宝藏词” */
+function isUnfilteredGem(card) {
+  if (card.tier === "第一梯队") return true;
+  if (/已明显回落|回落中/.test(card.direction || "")) return false;
+
+  const text = `${card.keyword} ${card.category} ${card.summary} ${card.toolIdea}`.toLowerCase();
+  // 排除纯百科/纯定义/纯新闻词（无交互工具形态）
+  if (/教育信息词|百科|新闻|定义|意思|歌词/.test(card.category) && !/工具|生成器|计算器|转换|游戏|worksheet|generator|calculator|converter/.test(text)) {
+    return false;
+  }
+
+  // 第二梯队（新模型落地页）优先保留
+  if (card.tier === "第二梯队") return true;
+
+  // 第三梯队：精准打捞四大赛道可做工具站/游戏站的词
+  const toolOrGameSignal =
+    /在线工具|教育工具|生成器|转换|计算|裁剪|条码|宾果|小游戏|在线游戏|游戏|攻略|模板工具|纯前端|canvas|pdf-lib|jsbarcode|新模型/.test(
+      `${card.category} ${card.summary} ${card.toolIdea}`
+    ) ||
+    /\b(generator|converter|calculator|cropper|compressor|resizer|editor|maker|builder|remover|checker|tester|counter|timer|picker|worksheet|bingo|quiz|trivia|simulator|game|codes|tier list|wiki|mod|pdf|barcode|qr|svg|webp|mp3|mp4|json|csv|regex|font|color|palette|wrapped|downloader)\b/i.test(
+      card.keyword
+    );
+
+  return toolOrGameSignal;
 }
 
 /** 提取某天的 Media.io Explore Zone 新增链接并还原为英文词 */
@@ -115,6 +218,7 @@ function extractMediaIoItems(html, day) {
       whyTier: "头部工具大站 Media.io 刚刚上线的 Explore Zone 新页面，表明该玩法已在社媒起量",
       verifyChecklist: "检查前排是否只有 Media.io 与社媒视频，评估用轻量工具/提示词页错位切入",
       riskAndTiming: "部分节日/社媒玩法周期较短，优先发母站子页快速收录",
+      upstreamDedicatedPages: null,
       toolIdea: `参考 ${url} 的玩法意图，提供更轻量的免费模板/提示词或纯前端交互页`,
       detailUrl: url,
       webcafeUrl: null,
@@ -123,35 +227,15 @@ function extractMediaIoItems(html, day) {
   return items;
 }
 
-/** 提取某页首页列表里的分页链接（防止某天第一梯队超过一页被截断） */
-function extractExtraPages(html, day, filterHigh) {
-  const pages = new Set();
-  const re = /href="(\/\?[^"]*page=(\d+)[^"]*)"/gi;
-  for (const m of html.matchAll(re)) {
-    const href = decodeHtml(m[1]);
-    const pageNum = Number(m[2]);
-    if (pageNum <= 1 || pageNum > 5) continue;
-    if (!href.includes(`day=${day}`)) continue;
-    if (filterHigh && !href.includes("filter=high")) continue;
-    pages.add(`${BASE}${href}`);
-  }
-  return Array.from(pages);
-}
-
-function parsePct(str) {
-  const m = String(str || "").match(/([+-]?\d+(?:\.\d+)?)\s*%/);
-  return m ? Number(m[1]) : null;
-}
-
-/** 解析单个 /trends/<uuid> 详情页 */
-export function parseTrendDetailHtml(html, pathOrUrl, day) {
+/** 解析单个 /trends/<uuid> 详情页，补全 webcafeUrl、dedicatedPages、verifyChecklist 等字段 */
+export function parseTrendDetailHtml(html, baseCard) {
   const body = String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, "")
     .replace(/<style[\s\S]*?<\/style>/gi, "");
 
   const h1Match = body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-  const keyword = h1Match ? stripTags(h1Match[1]) : "";
-  if (!keyword) return null;
+  const keyword = (h1Match ? stripTags(h1Match[1]) : "") || baseCard?.keyword || "";
+  if (!keyword) return baseCard || null;
 
   const webcafeUrl = body.match(/href="(https:\/\/new\.web\.cafe\/keywords\/[^"]+)"/i)?.[1] || null;
   const lines = htmlToLines(body);
@@ -170,34 +254,31 @@ export function parseTrendDetailHtml(html, pathOrUrl, day) {
     return "";
   };
 
-  const tier = lines.find((l) => /^(第一梯队|第二梯队|第三梯队)$/.test(l)) || "第一梯队";
+  const tier = lines.find((l) => /^(第一梯队|第二梯队|第三梯队)$/.test(l)) || baseCard?.tier || "第一梯队";
   const kwIdx = lines.findIndex((l) => l === keyword);
   const summary =
-    kwIdx >= 0 && kwIdx + 1 < lines.length && !/^(近期涨幅|采集于|热度走势|—|[+-]?\d+%)/.test(lines[kwIdx + 1])
+    (kwIdx >= 0 && kwIdx + 1 < lines.length && !/^(近期涨幅|采集于|热度走势|—|[+-]?\d+%)/.test(lines[kwIdx + 1])
       ? lines[kwIdx + 1]
-      : "";
+      : "") || baseCard?.summary || "";
 
-  // 近期涨幅通常位于 "近期涨幅" 标签前一行
   const growthLabelIdx = lines.findIndex((l) => l === "近期涨幅");
-  const growthText = growthLabelIdx > 0 ? lines[growthLabelIdx - 1] : "—";
+  const growthText = (growthLabelIdx > 0 ? lines[growthLabelIdx - 1] : "") || baseCard?.growthText || "—";
   const growthPct = parsePct(growthText);
-
-  const collectedAt = findAfter("采集于", 2);
+  const collectedAt = findAfter("采集于", 2) || baseCard?.collectedAt || "";
   const directionRaw = lines.find((l) => l.startsWith("走势：") || l.startsWith("走势:")) || "";
-  const direction = directionRaw.replace(/^走势[:：]\s*/, "").trim() || "未知";
-  const category = findAfter("分类：", 2) || findAfter("分类:", 2) || "未分类";
+  const direction = directionRaw.replace(/^走势[:：]\s*/, "").trim() || baseCard?.direction || "未知";
+  const category = findAfter("分类：", 2) || findAfter("分类:", 2) || baseCard?.category || "未分类";
   const confText = findAfter("置信度：", 2) || findAfter("置信度:", 2) || "";
-  const confidence = parsePct(confText);
+  const confidence = parsePct(confText) ?? baseCard?.confidence ?? 70;
 
-  const whyTier = findAfter("为什么是这一档", 2);
-  const verifyChecklist = findAfter("动手前先验证", 2);
-  const riskAndTiming = findAfter("风险与时效", 2);
+  const whyTier = findAfter("为什么是这一档", 2) || baseCard?.whyTier || "";
+  const verifyChecklist = findAfter("动手前先验证", 2) || "";
+  const riskAndTiming = findAfter("风险与时效", 2) || "";
   const dedMatch = `${whyTier} ${verifyChecklist} ${riskAndTiming}`.match(/dedicatedPages\s*[=:：]?\s*(\d+)/i);
   const upstreamDedicatedPages = dedMatch ? Number(dedMatch[1]) : null;
 
-  // TOOL IDEA -> 怎么做 -> [0, 1] -> 具体建议文本
   const ideaIdx = lines.findIndex((l) => l === "怎么做");
-  let toolIdea = "";
+  let toolIdea = baseCard?.toolIdea || "";
   if (ideaIdx >= 0) {
     const parts = [];
     for (let k = ideaIdx + 1; k < Math.min(lines.length, ideaIdx + 12); k++) {
@@ -206,17 +287,11 @@ export function parseTrendDetailHtml(html, pathOrUrl, day) {
       if (/^\d+$/.test(line)) continue;
       parts.push(line);
     }
-    toolIdea = parts.join("；");
+    if (parts.length) toolIdea = parts.join("；");
   }
 
-  const detailUrl = pathOrUrl.startsWith("http") ? pathOrUrl : `${BASE}${pathOrUrl}`;
-  const uuid = detailUrl.split("/trends/")[1]?.split(/[?#]/)[0] || keyword.toLowerCase();
-
   return {
-    id: `td:${uuid}`,
-    day,
-    source: tier === "第一梯队" ? "trend_delivery_tier1" : "trend_delivery_tier2",
-    sources: [tier === "第一梯队" ? "trend_delivery_tier1" : "trend_delivery_tier2"],
+    ...baseCard,
     tier,
     keyword,
     summary,
@@ -231,39 +306,26 @@ export function parseTrendDetailHtml(html, pathOrUrl, day) {
     riskAndTiming,
     upstreamDedicatedPages,
     toolIdea,
-    detailUrl,
     webcafeUrl,
   };
 }
 
-/** 归一化关键词，用于跨天/跨源去重 */
-export function normalizeKeyword(kw) {
-  return String(kw || "")
-    .toLowerCase()
-    .replace(/['"`]+/g, "")
-    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /**
- * 抓取指定日期列表的 trend.delivery 候选词
- * @param {object} opts
- * @param {string[]} opts.days YYYY-MM-DD 列表（新日期在前）
- * @param {boolean} [opts.includeMedia=true]
- * @param {boolean} [opts.includeTier2=false]
- * @returns {Promise<{items: Array, stats: object}>}
+ * 抓取指定日期列表的 trend.delivery 全量候选词（默认去掉 filter=high，自主按四大赛道捞宝）
  */
 export async function fetchTrendDeliveryCandidates({
   days = recentBeijingDays(3),
   includeMedia = true,
-  includeTier2 = false,
+  includeUnfiltered = true,
+  maxUnfilteredPerDay = 12,
+  maxDetailsToFetch = 35,
 } = {}) {
   const byKey = new Map();
   const stats = {
     daysQueried: days.length,
+    rawTotalSeen: 0,
     tier1Found: 0,
-    tier2Found: 0,
+    unfilteredGemsFound: 0,
     mediaIoFound: 0,
     dualSignalCount: 0,
     detailErrors: 0,
@@ -280,7 +342,6 @@ export async function fetchTrendDeliveryCandidates({
     const mergedSources = Array.from(new Set([...(prev.sources || [prev.source]), ...(item.sources || [item.source])]));
     const dual =
       mergedSources.some((s) => s.startsWith("trend_delivery")) && mergedSources.includes("media_io_new");
-    // 优先保留第一梯队详情页丰富的元数据
     const primary =
       prev.source === "trend_delivery_tier1"
         ? prev
@@ -302,8 +363,9 @@ export async function fetchTrendDeliveryCandidates({
   };
 
   for (const day of days) {
-    const url = `${BASE}/?day=${encodeURIComponent(day)}&filter=high&mediaDay=${encodeURIComponent(day)}`;
-    log("info", `抓取 trend.delivery ${day}（第一梯队${includeMedia ? " + Media.io" : ""}）...`);
+    // 关键变化：去掉 filter=high，一次性拿到当天全部一/二/三梯队！
+    const url = `${BASE}/?day=${encodeURIComponent(day)}&mediaDay=${encodeURIComponent(day)}`;
+    log("info", `抓取 trend.delivery ${day}（全量一/二/三梯队${includeMedia ? " + Media.io" : ""}）...`);
     let html = "";
     try {
       html = await fetchHtml(url);
@@ -312,93 +374,74 @@ export async function fetchTrendDeliveryCandidates({
       continue;
     }
 
-    // 1) Media.io 每日新增页面
-    if (includeMedia) {
-      const mediaItems = extractMediaIoItems(html, day);
-      stats.mediaIoFound += mediaItems.length;
-      for (const it of mediaItems) mergeItem(it);
-    }
+    const allCards = extractAllHomeCards(html, day);
+    stats.rawTotalSeen += allCards.length;
 
-    // 2) 第一梯队链接（含可能的分页）
-    const trendPathSet = new Set(extractTrendPaths(html));
-    for (const extraUrl of extractExtraPages(html, day, true)) {
-      try {
-        await sleep(300);
-        const hExtra = await fetchHtml(extraUrl);
-        for (const p of extractTrendPaths(hExtra)) trendPathSet.add(p);
-      } catch { /* ignore */ }
-    }
+    const tier1Cards = allCards.filter((c) => c.tier === "第一梯队");
+    const unfilteredGems = includeUnfiltered
+      ? allCards
+          .filter((c) => c.tier !== "第一梯队" && isUnfilteredGem(c))
+          // 第二梯队优先，其次带明确“在线工具/教育工具/小游戏”标签的词
+          .sort((a, b) => {
+            const w = (c) =>
+              (c.tier === "第二梯队" ? 3 : 0) +
+              (/在线工具|教育工具|生成器|小游戏|在线游戏/.test(c.category) ? 2 : 0) +
+              (c.growthPct > 0 ? 1 : 0);
+            return w(b) - w(a);
+          })
+          .slice(0, maxUnfilteredPerDay)
+      : [];
 
-    const tier1Paths = Array.from(trendPathSet);
-    log("dim", `  ${day}: 第一梯队 ${tier1Paths.length} 个词${includeMedia ? `，Media.io 新增 ${extractMediaIoItems(html, day).length} 页` : ""}`);
+    const mediaItems = includeMedia ? extractMediaIoItems(html, day) : [];
 
-    // 并发拉取第一梯队详情页
-    const details = await pMap(
-      tier1Paths,
-      async (p) => {
-        try {
-          await sleep(180);
-          const h = await fetchHtml(`${BASE}${p}`);
-          return parseTrendDetailHtml(h, p, day);
-        } catch (e) {
-          stats.detailErrors++;
-          log("warn", `  详情页失败 ${p}: ${e.message}`);
-          return null;
-        }
-      },
-      3
+    stats.tier1Found += tier1Cards.length;
+    stats.unfilteredGemsFound += unfilteredGems.length;
+    stats.mediaIoFound += mediaItems.length;
+
+    log(
+      "dim",
+      `  ${day}: 原站全量 ${allCards.length} 词 → 第一梯队 ${tier1Cards.length} + 二/三梯队捞宝 ${unfilteredGems.length}` +
+        (includeMedia ? ` + Media.io ${mediaItems.length}` : "")
     );
 
-    for (const d of details) {
-      if (!d) continue;
-      if (d.tier === "第一梯队") stats.tier1Found++;
-      else stats.tier2Found++;
-      mergeItem(d);
-    }
+    for (const c of tier1Cards) mergeItem(c);
+    for (const c of unfilteredGems) mergeItem(c);
+    for (const m of mediaItems) mergeItem(m);
 
-    // 3) 可选：抓取第二梯队（仅当显式开启 includeTier2）
-    if (includeTier2) {
-      try {
-        await sleep(300);
-        const allHtml = await fetchHtml(`${BASE}/?day=${encodeURIComponent(day)}`);
-        const extraPaths = extractTrendPaths(allHtml).filter((p) => !trendPathSet.has(p)).slice(0, 15);
-        const extraDetails = await pMap(
-          extraPaths,
-          async (p) => {
-            try {
-              await sleep(200);
-              const h = await fetchHtml(`${BASE}${p}`);
-              const parsed = parseTrendDetailHtml(h, p, day);
-              return parsed && parsed.tier === "第二梯队" ? parsed : null;
-            } catch {
-              return null;
-            }
-          },
-          3
-        );
-        for (const d of extraDetails) {
-          if (!d) continue;
-          stats.tier2Found++;
-          mergeItem(d);
+    await sleep(300);
+  }
+
+  // 对入围的 trend.delivery 词并发补拉详情页（获取 webcafeUrl 与 dedicatedPages）
+  const needDetail = Array.from(byKey.values())
+    .filter((x) => x.detailPath && !x.webcafeUrl)
+    .slice(0, maxDetailsToFetch);
+
+  if (needDetail.length) {
+    await pMap(
+      needDetail,
+      async (card) => {
+        try {
+          await sleep(140);
+          const h = await fetchHtml(card.detailUrl);
+          const enriched = parseTrendDetailHtml(h, card);
+          if (enriched) byKey.set(card.normKey, enriched);
+        } catch {
+          stats.detailErrors++;
         }
-      } catch (e) {
-        log("warn", `  ${day} 第二梯队抓取跳过：${e.message}`);
-      }
-    }
-
-    await sleep(350);
+      },
+      4
+    );
   }
 
   const items = Array.from(byKey.values());
   stats.dualSignalCount = items.filter((x) => x.dualSignal).length;
-  // 排序：双信号优先 → 第一梯队优先 → 日期新优先
   items.sort((a, b) => {
     if (a.dualSignal !== b.dualSignal) return a.dualSignal ? -1 : 1;
-    const rank = (s) => (s === "trend_delivery_tier1" ? 0 : s === "media_io_new" ? 1 : 2);
+    const rank = (s) =>
+      s === "trend_delivery_tier1" ? 0 : s === "trend_delivery_unfiltered" ? 1 : s === "media_io_new" ? 2 : 3;
     if (rank(a.source) !== rank(b.source)) return rank(a.source) - rank(b.source);
     return String(b.day).localeCompare(String(a.day));
   });
 
   return { items, stats };
 }
-
