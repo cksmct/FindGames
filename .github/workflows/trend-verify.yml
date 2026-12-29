@@ -1,10 +1,10 @@
 name: Trend Verify Radar
 
 # 独立轻量定时工作流：与原 radar.yml / radar-data 分支彻底隔离
-# 北京时间 09:00（UTC 01:00）和 21:00（UTC 13:00）各运行一次，单次约 1~2 分钟，月耗约 60 分钟
+# 北京时间 03:00 / 09:00 / 15:00 / 21:00（每 6 小时）各运行一次，增量去重下每次仅校验新增词，稳健且安全
 on:
   schedule:
-    - cron: "0 1,13 * * *"
+    - cron: "0 1,7,13,19 * * *"
   workflow_dispatch:
     inputs:
       days:
