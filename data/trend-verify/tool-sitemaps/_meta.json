@@ -1,0 +1,118 @@
+{
+  "lastRunAt": "2027-01-01T20:57:31.823Z",
+  "summary": {
+    "lastRunAt": "2027-01-01T20:57:31.823Z",
+    "sitesTotal": 13,
+    "sitesOk": 13,
+    "genuineNewThisRun": 0,
+    "genuineCount": 31,
+    "baselineCount": 9,
+    "resonanceClusters": 0,
+    "stats": {
+      "media.io": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 8691,
+        "filtered": 4918,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "fotor": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 2397,
+        "filtered": 395,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "aiease": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 861,
+        "filtered": 424,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "insmind": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 1784,
+        "filtered": 857,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "clipfly": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 160,
+        "filtered": 147,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "pixelcut": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 209,
+        "filtered": 73,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "myedit": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 1257,
+        "filtered": 126,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "lovart": {
+        "mode": "steady",
+        "tier": "fast",
+        "raw": 1158,
+        "filtered": 456,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "veed": {
+        "mode": "steady",
+        "tier": "major",
+        "raw": 17999,
+        "filtered": 1253,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "photoroom": {
+        "mode": "steady",
+        "tier": "major",
+        "raw": 84,
+        "filtered": 68,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "krea": {
+        "mode": "steady",
+        "tier": "major",
+        "raw": 746,
+        "filtered": 164,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "iloveimg": {
+        "mode": "steady",
+        "tier": "evergreen",
+        "raw": 1622,
+        "filtered": 218,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      },
+      "ilovepdf": {
+        "mode": "steady",
+        "tier": "evergreen",
+        "raw": 1415,
+        "filtered": 444,
+        "picked": 0,
+        "addedToDiscoveries": 0
+      }
+    }
+  }
+}
